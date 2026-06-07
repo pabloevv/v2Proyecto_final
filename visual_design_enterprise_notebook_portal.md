@@ -1,10 +1,10 @@
 # Visual Design Specification — Enterprise Notebook Q&A Portal
 
-> **Status: implemented.** This document is the original design intent for the OpenLM portal. The
-> shipped product follows it — see the [README](README.md) for the live UI walkthrough,
-> screenshots, setup, and API reference. Where the build has diverged or extended this spec
-> (multi-format ingestion, citation page-jump, server-side profiles), the README is the source of
-> truth.
+> **Estado: implementado.** Este documento es la intención de diseño original del portal OpenLM. El
+> producto entregado lo sigue — consulta el [README](README.md) para el recorrido de la UI en vivo,
+> capturas, instalación y referencia de la API. Donde el build se haya desviado o extendido esta
+> especificación (ingesta multiformato, salto a página en las citas, perfiles en el servidor), el
+> README es la fuente de verdad.
 
 ## Product Vision
 
