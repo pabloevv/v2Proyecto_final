@@ -1,5 +1,11 @@
 # Visual Design Specification — Enterprise Notebook Q&A Portal
 
+> **Status: implemented.** This document is the original design intent for the OpenLM portal. The
+> shipped product follows it — see the [README](README.md) for the live UI walkthrough,
+> screenshots, setup, and API reference. Where the build has diverged or extended this spec
+> (multi-format ingestion, citation page-jump, server-side profiles), the README is the source of
+> truth.
+
 ## Product Vision
 
 This platform is an enterprise document intelligence portal inspired by the notebook-based experience of NotebookLM.
