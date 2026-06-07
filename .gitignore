@@ -4,6 +4,8 @@ node_modules/
 # Build outputs
 dist/
 build/
+**/dist/
+**/build/
 
 # Environment variables
 .env
@@ -12,6 +14,7 @@ build/
 
 # Runtime storage (local data, uploaded PDFs, extracted text)
 storage/
+OpenLM-be/storage/
 
 # IDE
 .vscode/
@@ -34,6 +37,13 @@ npm-debug.log*
 
 # Vite
 *.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Project exports / extracted artifacts
+OpenLM_extracted/
+OpenLM\ \(1\).zip
 
 # Antigravity CLI
 .antigravitycli/
