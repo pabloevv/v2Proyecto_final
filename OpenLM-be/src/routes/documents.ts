@@ -4,6 +4,8 @@ import path from "path";
 import fs from "fs/promises";
 import { v4 as uuidv4 } from "uuid";
 import {
+  ensureProjectStorage,
+  updateDocument,
   getProjectById,
   getDocumentsByProject,
   createDocument,
@@ -11,20 +13,53 @@ import {
   getDocumentById,
   saveChunks,
   deleteChunksByDocument,
-  getUploadsDir,
+  getProjectUploadPath,
+  getProjectUploadsDir,
   DocumentRecord,
 } from "../services/storage";
-import { extractTextFromPdf } from "../services/pdf-extractor";
 import { chunkDocument } from "../services/chunker";
+import {
+  detectDocumentKind,
+  extractDocumentFromFile,
+  fetchUrlDocument,
+  getAcceptedUploadExtensions,
+  getAcceptedUploadMimeTypes,
+} from "../services/document-extractor";
 
 export const documentsRouter = Router();
 
 const MAX_UPLOAD_SIZE_MB = parseInt(process.env.MAX_UPLOAD_SIZE_MB || "20", 10);
 
+function getParam(req: Request, key: string): string {
+  const value = req.params[key];
+  return Array.isArray(value) ? value[0] || "" : value || "";
+}
+
+// multer/busboy decodes multipart filenames as latin1, mangling accents
+// (e.g. "documentación.pdf" -> "documentaciÃ³n.pdf"). Re-decode to UTF-8.
+function decodeUploadName(originalname: string): string {
+  return Buffer.from(originalname, "latin1").toString("utf8");
+}
+
 // Configure multer for file uploads
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, getUploadsDir());
+  destination: async (req, _file, cb) => {
+    try {
+      const projectId = getParam(req as Request, "projectId");
+      if (!projectId) {
+        cb(new Error("Project ID is required for uploads"), "");
+        return;
+      }
+      await ensureProjectStorage(projectId);
+      cb(null, getProjectUploadsDir(projectId));
+    } catch (error) {
+      cb(
+        error instanceof Error
+          ? error
+          : new Error("Failed to prepare project storage"),
+        ""
+      );
+    }
   },
   filename: (_req, file, cb) => {
     const uniqueName = `${uuidv4()}${path.extname(file.originalname)}`;
@@ -38,10 +73,18 @@ const upload = multer({
     fileSize: MAX_UPLOAD_SIZE_MB * 1024 * 1024,
   },
   fileFilter: (_req, file, cb) => {
-    if (file.mimetype === "application/pdf") {
+    const kind = detectDocumentKind({
+      originalName: file.originalname,
+      mimeType: file.mimetype,
+    });
+    if (kind) {
       cb(null, true);
     } else {
-      cb(new Error("Only PDF files are allowed"));
+      cb(
+        new Error(
+          `Unsupported file type. Accepted formats: ${getAcceptedUploadExtensions().join(", ")}`
+        )
+      );
     }
   },
 });
@@ -51,7 +94,7 @@ documentsRouter.get(
   "/:projectId/documents",
   async (req: Request, res: Response) => {
     try {
-      const { projectId } = req.params;
+      const projectId = getParam(req, "projectId");
 
       const project = await getProjectById(projectId);
       if (!project) {
@@ -61,6 +104,8 @@ documentsRouter.get(
         });
         return;
       }
+
+      await ensureProjectStorage(projectId);
 
       const documents = await getDocumentsByProject(projectId);
       res.json(documents);
@@ -74,13 +119,13 @@ documentsRouter.get(
   }
 );
 
-// POST /api/projects/:projectId/documents — upload document
+// POST /api/projects/:projectId/documents/url — import a web page or supported remote file
 documentsRouter.post(
-  "/:projectId/documents",
-  upload.single("file"),
+  "/:projectId/documents/url",
   async (req: Request, res: Response) => {
     try {
-      const { projectId } = req.params;
+      const projectId = getParam(req, "projectId");
+      const { url } = req.body as { url?: string };
 
       const project = await getProjectById(projectId);
       if (!project) {
@@ -91,12 +136,167 @@ documentsRouter.post(
         return;
       }
 
+      if (!url || typeof url !== "string" || url.trim().length === 0) {
+        res.status(400).json({
+          status: "error",
+          message: "A URL is required",
+        });
+        return;
+      }
+
+      const remote = await fetchUrlDocument(url.trim());
+      if (
+        (remote.mode === "download" && remote.kind === "image") ||
+        (remote.mode === "text" && remote.extraction.kind === "image")
+      ) {
+        const ok = await ensureImageLimit(projectId);
+        if (!ok) {
+          res.status(400).json({
+            status: "error",
+            message: "Each notebook can contain at most 3 images.",
+          });
+          return;
+        }
+      }
+
+      let extractionResult: Awaited<ReturnType<typeof extractDocumentFromFile>>;
+      let mimeType: string;
+      let kind: DocumentRecord["kind"];
+      let originalName: string;
+      let storedFilename: string | undefined;
+
+      if (remote.mode === "download") {
+        const storedName = `${uuidv4()}${path.extname(remote.originalName)}`;
+        await fs.writeFile(getProjectUploadPath(projectId, storedName), remote.buffer);
+        storedFilename = storedName;
+        originalName = remote.originalName;
+        mimeType = remote.mimeType;
+        kind = remote.kind;
+        extractionResult = await extractDocumentFromFile(
+          getProjectUploadPath(projectId, storedName),
+          remote.originalName,
+          remote.mimeType
+        );
+      } else {
+        originalName = remote.originalName;
+        mimeType = remote.extraction.mimeType;
+        kind = remote.extraction.kind;
+        extractionResult = remote.extraction;
+      }
+
+      const documentId = uuidv4();
+      const doc: DocumentRecord = {
+        id: documentId,
+        projectId,
+        name: originalName,
+        originalName,
+        pageCount: 0,
+        chunksCreated: 0,
+        status: "processing",
+        createdAt: new Date().toISOString(),
+        kind,
+        mimeType,
+        sourceUrl: url.trim(),
+        storedFilename,
+      };
+      await createDocument(doc);
+
+      try {
+        const chunks = chunkDocument({
+          documentId,
+          projectId,
+          extractionResult,
+        });
+
+        await saveChunks(chunks);
+        await updateDocument(documentId, {
+          pageCount: extractionResult.pageCount,
+          chunksCreated: chunks.length,
+          status: "processed",
+        });
+
+        res.status(201).json({
+          documentId,
+          name: originalName,
+          pageCount: extractionResult.pageCount,
+          status: "processed",
+          chunksCreated: chunks.length,
+          kind,
+          mimeType,
+          sourceUrl: url.trim(),
+        });
+      } catch (processingError) {
+        console.error("Error processing URL document:", processingError);
+        await updateDocument(documentId, { status: "error" });
+
+        res.status(500).json({
+          status: "error",
+          message: "Failed to process URL document",
+        });
+      }
+    } catch (error) {
+      console.error("Error importing URL document:", error);
+      res.status(500).json({
+        status: "error",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to import URL document",
+      });
+    }
+  }
+);
+
+// POST /api/projects/:projectId/documents — upload document
+documentsRouter.post(
+  "/:projectId/documents",
+  upload.single("file"),
+  async (req: Request, res: Response) => {
+    try {
+      const projectId = getParam(req, "projectId");
+
+      const project = await getProjectById(projectId);
+      if (!project) {
+        res.status(404).json({
+          status: "error",
+          message: "Project not found",
+        });
+        return;
+      }
+
+      await ensureProjectStorage(projectId);
+
       if (!req.file) {
         res.status(400).json({
           status: "error",
-          message: "No file uploaded. Please upload a PDF file.",
+          message: "No file uploaded.",
         });
         return;
+      }
+
+      const originalName = decodeUploadName(req.file.originalname);
+
+      const kind = detectDocumentKind({
+        originalName,
+        mimeType: req.file.mimetype,
+      });
+      if (!kind) {
+        res.status(400).json({
+          status: "error",
+          message: `Unsupported file type. Accepted MIME types: ${getAcceptedUploadMimeTypes().join(", ")}`,
+        });
+        return;
+      }
+
+      if (kind === "image") {
+        const ok = await ensureImageLimit(projectId);
+        if (!ok) {
+          res.status(400).json({
+            status: "error",
+            message: "Each notebook can contain at most 3 images.",
+          });
+          return;
+        }
       }
 
       const documentId = uuidv4();
@@ -106,21 +306,26 @@ documentsRouter.post(
       const doc: DocumentRecord = {
         id: documentId,
         projectId,
-        name: req.file.originalname,
-        originalName: req.file.originalname,
+        name: originalName,
+        originalName,
         pageCount: 0,
         chunksCreated: 0,
         status: "processing",
         createdAt: new Date().toISOString(),
+        kind,
+        mimeType: req.file.mimetype,
+        storedFilename: path.basename(filePath),
       };
       await createDocument(doc);
 
       try {
-        // Extract text from PDF
-        console.log(`📄 Extracting text from: ${req.file.originalname}`);
-        const extractionResult = await extractTextFromPdf(filePath);
+        console.log(`📄 Extracting text from: ${originalName}`);
+        const extractionResult = await extractDocumentFromFile(
+          filePath,
+          originalName,
+          req.file.mimetype
+        );
 
-        // Chunk the text
         console.log(`✂️  Chunking document into pieces...`);
         const chunks = chunkDocument({
           documentId,
@@ -132,7 +337,6 @@ documentsRouter.post(
         await saveChunks(chunks);
 
         // Update document record
-        const { updateDocument } = await import("../services/storage");
         await updateDocument(documentId, {
           pageCount: extractionResult.pageCount,
           chunksCreated: chunks.length,
@@ -140,24 +344,25 @@ documentsRouter.post(
         });
 
         console.log(
-          `✅ Processed ${req.file.originalname}: ${extractionResult.pageCount} pages, ${chunks.length} chunks`
+          `✅ Processed ${originalName}: ${extractionResult.pageCount} sections, ${chunks.length} chunks`
         );
 
         res.status(201).json({
           documentId,
-          name: req.file.originalname,
+          name: originalName,
           pageCount: extractionResult.pageCount,
           status: "processed",
           chunksCreated: chunks.length,
+          kind,
+          mimeType: req.file.mimetype,
         });
       } catch (processingError) {
-        console.error("Error processing PDF:", processingError);
-        const { updateDocument } = await import("../services/storage");
+        console.error("Error processing document:", processingError);
         await updateDocument(documentId, { status: "error" });
 
         res.status(500).json({
           status: "error",
-          message: "Failed to process PDF file",
+          message: "Failed to process document",
         });
       }
     } catch (error) {
@@ -176,7 +381,8 @@ documentsRouter.delete(
   "/:projectId/documents/:documentId",
   async (req: Request, res: Response) => {
     try {
-      const { projectId, documentId } = req.params;
+      const projectId = getParam(req, "projectId");
+      const documentId = getParam(req, "documentId");
 
       const project = await getProjectById(projectId);
       if (!project) {
@@ -199,6 +405,13 @@ documentsRouter.delete(
       // Delete chunks and document
       await deleteChunksByDocument(documentId);
       await deleteDocument(documentId);
+      if (doc.storedFilename) {
+        try {
+          await fs.unlink(getProjectUploadPath(projectId, doc.storedFilename));
+        } catch {
+          // Ignore missing files from older records.
+        }
+      }
 
       res.json({
         status: "ok",
@@ -213,3 +426,9 @@ documentsRouter.delete(
     }
   }
 );
+
+async function ensureImageLimit(projectId: string): Promise<boolean> {
+  const documents = await getDocumentsByProject(projectId);
+  const imageCount = documents.filter((doc) => doc.kind === "image").length;
+  return imageCount < 3;
+}

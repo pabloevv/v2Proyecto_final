@@ -1,84 +1,107 @@
-/* ── OpenLM Type Definitions ────────────────────────────────── */
+/* OpenLM types — aligned with backend shapes */
 
 export type AccentPalette = 'legal' | 'finance' | 'hr' | 'eng' | 'ops' | 'marketing';
 
 export interface AccentColors {
+  name: string;
   hue: string;
   soft: string;
+  text: string;
+  glow: string;
 }
 
-export const ACCENT_PALETTES: Record<AccentPalette, AccentColors> = {
-  legal:     { hue: '#4F46E5', soft: '#EEF0FF' },
-  finance:   { hue: '#059669', soft: '#ECFDF5' },
-  hr:        { hue: '#7C3AED', soft: '#F5F3FF' },
-  eng:       { hue: '#0891B2', soft: '#ECFEFF' },
-  ops:       { hue: '#D97706', soft: '#FFFBEB' },
-  marketing: { hue: '#DB2777', soft: '#FDF2F8' },
-};
-
-export type DocumentStatus = 'uploading' | 'extracting' | 'chunking' | 'indexing' | 'ready' | 'failed';
-export type ProjectStatus = 'Ready' | 'Processing' | 'Failed';
-
-export interface Project {
-  id: string;
-  name: string;
-  description: string;
-  accent: AccentPalette;
-  documentCount: number;
-  status: ProjectStatus;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface DocumentFile {
-  id: string;
-  projectId: string;
-  filename: string;
-  fileSize: number;
-  mimeType: string;
-  status: DocumentStatus;
-  chunkCount: number;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Chunk {
-  id: string;
-  documentId: string;
-  content: string;
-  page: number;
-  index: number;
-}
-
-export interface Citation {
-  documentId: string;
-  filename: string;
-  chunkContent: string;
-  page: number;
-  relevance: number;
-}
-
-export interface AskResponse {
-  answer: string;
-  citations: Citation[];
-  blocked: boolean;
-  blockedReason?: string;
-  question: string;
-}
-
-export interface UploadProgress {
-  file: File;
-  status: DocumentStatus;
-  progress: number;
-  documentId?: string;
-  error?: string;
-}
-
-/* ── Icon names ────────────────────────────────────────────── */
 export type IconName =
   | 'search' | 'plus' | 'arrow-up' | 'arrow-right' | 'check' | 'lock'
   | 'mail' | 'sparkle' | 'upload' | 'file' | 'file-text' | 'folder'
   | 'scale' | 'chart' | 'users' | 'cpu' | 'workflow' | 'megaphone'
   | 'sun' | 'moon' | 'dots' | 'home' | 'clock' | 'settings' | 'quote'
-  | 'trash' | 'x' | 'chevron-right' | 'copy' | 'message-circle'
-  | 'alert-triangle' | 'book-open' | 'layers' | 'refresh';
+  | 'trash' | 'x';
+
+export type BackendDocumentKind =
+  | 'pdf' | 'markdown' | 'text' | 'docx' | 'xlsx' | 'image' | 'url';
+
+/* Backend project record */
+export interface BackendProject {
+  id: string;
+  name: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/* Frontend-enriched project (BE fields + UI metadata stored client-side) */
+export interface Project extends BackendProject {
+  accent: AccentPalette;
+  icon: IconName;
+  department?: string;
+}
+
+/* Backend document statuses */
+export type BackendDocStatus = 'processing' | 'processed' | 'error';
+/* UI status surfaced in pills */
+export type UiStatus = 'Ready' | 'Processing' | 'Failed' | 'Empty';
+
+export interface BackendDocument {
+  id: string;
+  projectId: string;
+  name: string;
+  originalName: string;
+  pageCount: number;
+  chunksCreated: number;
+  status: BackendDocStatus;
+  createdAt: string;
+  kind?: BackendDocumentKind;
+  mimeType?: string;
+  sourceUrl?: string;
+}
+
+/* Workspace document — BE record + derived display fields */
+export interface NotebookDocument extends BackendDocument {
+  sizeLabel: string;
+}
+
+export interface BackendSource {
+  documentId: string;
+  documentName: string;
+  pageNumber: number;
+  locationLabel: string;
+  chunkId: string;
+  score: number;
+}
+
+export type AskStatus = 'answered' | 'blocked' | 'error';
+
+export interface AskResult {
+  status: AskStatus;
+  answer: string;
+  sources: BackendSource[];
+}
+
+/* Chat message types (FE only, persisted in localStorage per notebook) */
+export interface UserMessage {
+  id: string;
+  role: 'user';
+  content: string;
+}
+
+export interface AssistantMessage {
+  id: string;
+  role: 'assistant';
+  content: string;
+  sources: BackendSource[];
+  blocked: boolean;
+}
+
+export type ChatMessage = UserMessage | AssistantMessage;
+
+export interface SessionUser {
+  email: string;
+  name: string;
+}
+
+export interface UploadEntry {
+  id: string;
+  name: string;
+  stage: number;
+  progress: number;
+}

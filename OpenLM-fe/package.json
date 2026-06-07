@@ -1,0 +1,13 @@
+{
+  "name": "openlm-fe-workspace",
+  "private": true,
+  "workspaces": [
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm --workspace app run dev",
+    "build": "npm --workspace app run build",
+    "lint": "npm --workspace app run lint",
+    "preview": "npm --workspace app run preview"
+  }
+}

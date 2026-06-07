@@ -1,13 +1,20 @@
 import { Router, Request, Response } from "express";
 import { v4 as uuidv4 } from "uuid";
 import {
+  ensureProjectStorage,
   getProjects,
   getProjectById,
   createProject,
+  updateProject,
   ProjectRecord,
 } from "../services/storage";
 
 export const projectsRouter = Router();
+
+function getParam(req: Request, key: string): string {
+  const value = req.params[key];
+  return Array.isArray(value) ? value[0] || "" : value || "";
+}
 
 // GET /api/projects — list all projects
 projectsRouter.get("/", async (_req: Request, res: Response) => {
@@ -43,6 +50,7 @@ projectsRouter.post("/", async (req: Request, res: Response) => {
     };
 
     await createProject(project);
+    await ensureProjectStorage(project.id);
     res.status(201).json(project);
   } catch (error) {
     console.error("Error creating project:", error);
@@ -50,10 +58,48 @@ projectsRouter.post("/", async (req: Request, res: Response) => {
   }
 });
 
+// PUT /api/projects/:projectId — rename / update a project
+projectsRouter.put("/:projectId", async (req: Request, res: Response) => {
+  try {
+    const projectId = getParam(req, "projectId");
+    const { name, description } = req.body as {
+      name?: string;
+      description?: string;
+    };
+
+    const updates: { name?: string; description?: string } = {};
+    if (name !== undefined) {
+      if (typeof name !== "string" || name.trim().length === 0) {
+        res.status(400).json({
+          status: "error",
+          message: "Project name cannot be empty",
+        });
+        return;
+      }
+      updates.name = name.trim();
+    }
+    if (description !== undefined) {
+      updates.description =
+        typeof description === "string" ? description.trim() : "";
+    }
+
+    const updated = await updateProject(projectId, updates);
+    if (!updated) {
+      res.status(404).json({ status: "error", message: "Project not found" });
+      return;
+    }
+
+    res.json(updated);
+  } catch (error) {
+    console.error("Error updating project:", error);
+    res.status(500).json({ status: "error", message: "Failed to update project" });
+  }
+});
+
 // GET /api/projects/:projectId — get single project
 projectsRouter.get("/:projectId", async (req: Request, res: Response) => {
   try {
-    const { projectId } = req.params;
+    const projectId = getParam(req, "projectId");
     const project = await getProjectById(projectId);
 
     if (!project) {

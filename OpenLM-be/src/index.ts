@@ -1,9 +1,22 @@
 import dotenv from "dotenv";
-dotenv.config();
+import path from "path";
+
+const envCandidates = [
+  path.resolve(process.cwd(), ".env"),
+  path.resolve(__dirname, "../.env"),
+];
+
+let envLoaded = false;
+for (const envPath of envCandidates) {
+  const result = dotenv.config({ path: envPath });
+  if (!result.error) {
+    envLoaded = true;
+    break;
+  }
+}
 
 import express from "express";
 import cors from "cors";
-import path from "path";
 import { healthRouter } from "./routes/health";
 import { projectsRouter } from "./routes/projects";
 import { documentsRouter } from "./routes/documents";
@@ -53,6 +66,16 @@ async function main() {
     app.listen(PORT, () => {
       console.log(`✅ OpenLM backend running on http://localhost:${PORT}`);
       console.log(`🌐 CORS enabled for ${FRONTEND_URL}`);
+      if (!envLoaded) {
+        console.warn("⚠️ No .env file could be loaded");
+      }
+      if (
+        !process.env.NVIDIA_API_KEY &&
+        !process.env.NVIDIA_API_TOKEN &&
+        !process.env.AI_MODEL_TOKEN
+      ) {
+        console.warn("⚠️ NVIDIA_API_KEY is empty");
+      }
     });
   } catch (error) {
     console.error("Failed to start server:", error);

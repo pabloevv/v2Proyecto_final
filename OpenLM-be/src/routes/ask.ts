@@ -9,10 +9,15 @@ const MAX_QUESTION_LENGTH = parseInt(
   10
 );
 
+function getParam(req: Request, key: string): string {
+  const value = req.params[key];
+  return Array.isArray(value) ? value[0] || "" : value || "";
+}
+
 // POST /api/projects/:projectId/ask
 askRouter.post("/:projectId/ask", async (req: Request, res: Response) => {
   try {
-    const { projectId } = req.params;
+    const projectId = getParam(req, "projectId");
     const { question } = req.body;
 
     // Validate project exists

@@ -1,9 +1,15 @@
+import { getLocationLabel } from "./document-extractor";
 import { getChunksByProject, getDocumentById } from "./storage";
-import { retrieveRelevantChunks, ScoredChunk } from "./retriever";
+import {
+  getSummaryFallbackChunks,
+  isSummaryQuery,
+  retrieveRelevantChunks,
+  ScoredChunk,
+} from "./retriever";
 import { callAiProvider, AiMessage } from "./ai-provider";
 
 const MIN_RELEVANCE_SCORE = parseFloat(
-  process.env.MIN_RELEVANCE_SCORE || "0.35"
+  process.env.MIN_RELEVANCE_SCORE || "0.02"
 );
 const MAX_CONTEXT_CHUNKS = parseInt(
   process.env.MAX_CONTEXT_CHUNKS || "8",
@@ -20,6 +26,7 @@ export interface SourceReference {
   documentId: string;
   documentName: string;
   pageNumber: number;
+  locationLabel: string;
   chunkId: string;
   score: number;
 }
@@ -56,8 +63,13 @@ export async function askQuestion(
     MIN_RELEVANCE_SCORE
   );
 
+  const summaryFallback = isSummaryQuery(question)
+    ? getSummaryFallbackChunks(allChunks, Math.min(MAX_CONTEXT_CHUNKS, 4))
+    : [];
+  const finalChunks = scoredChunks.length > 0 ? scoredChunks : summaryFallback;
+
   // 3. Relevance gate
-  if (scoredChunks.length === 0) {
+  if (finalChunks.length === 0) {
     console.log(
       `🚫 Relevance gate: no chunks passed threshold (${MIN_RELEVANCE_SCORE})`
     );
@@ -70,14 +82,14 @@ export async function askQuestion(
   }
 
   console.log(
-    `📚 Found ${scoredChunks.length} relevant chunks (top score: ${scoredChunks[0].score.toFixed(4)})`
+    `📚 Found ${finalChunks.length} relevant chunks (top score: ${finalChunks[0].score.toFixed(4)})`
   );
 
   // 4. Build sources
-  const sources = await buildSources(scoredChunks);
+  const sources = await buildSources(finalChunks);
 
   // 5. Build context and prompt
-  const context = buildContext(scoredChunks);
+  const context = buildContext(finalChunks);
   const messages = buildMessages(question, context);
 
   // 6. Call AI
@@ -117,6 +129,7 @@ async function buildSources(
       documentId: chunk.documentId,
       documentName: docName,
       pageNumber: chunk.pageNumber,
+      locationLabel: getLocationLabel(chunk.pageNumber, chunk.locationLabel),
       chunkId: chunk.id,
       score: Math.round(score * 10000) / 10000,
     });
@@ -129,7 +142,10 @@ function buildContext(scoredChunks: ScoredChunk[]): string {
   return scoredChunks
     .map(
       ({ chunk }, i) =>
-        `[Source ${i + 1} - Page ${chunk.pageNumber}]\n${chunk.content}`
+        `[Source ${i + 1} - ${getLocationLabel(
+          chunk.pageNumber,
+          chunk.locationLabel
+        )}]\n${chunk.content}`
     )
     .join("\n\n---\n\n");
 }

@@ -1,0 +1,343 @@
+import { useCallback, useRef, useState } from 'react';
+import { useTheme } from '../context/ThemeContext.tsx';
+import { Theme } from '../theme/tokens.ts';
+import { Icon } from '../ui/Icon.tsx';
+import { MiniSpinner } from '../ui/Spinner.tsx';
+import * as api from '../api/client.ts';
+import type { BackendDocument, BackendDocumentKind, UploadEntry } from '../types/index.ts';
+
+const STAGES = ['Uploading', 'Extracting', 'Chunking', 'Indexing'] as const;
+const ACCEPT_ATTR = '.pdf,.md,.markdown,.mdx,.txt,.docx,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.gif';
+const SUPPORTED_EXTENSIONS = new Set(
+  ACCEPT_ATTR.split(',').map((item) => item.trim().toLowerCase()),
+);
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+
+interface Props {
+  projectId: string;
+  documents: BackendDocument[];
+  onChange: () => void;
+}
+
+export function SourcesPanel({ projectId, documents, onChange }: Props) {
+  const { t, mode, accent } = useTheme();
+  void mode;
+  const [dragOver, setDragOver] = useState(false);
+  const [uploading, setUploading] = useState<UploadEntry[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageCount = documents.filter((doc) => doc.kind === 'image').length;
+
+  const startUpload = useCallback(async (file: File) => {
+    const ext = getExtension(file.name);
+    if (!SUPPORTED_EXTENSIONS.has(ext)) {
+      window.alert('Unsupported file type. Use PDF, Markdown, TXT, DOCX, Excel, CSV, or an image.');
+      return;
+    }
+    if (IMAGE_EXTENSIONS.has(ext) && imageCount >= 3) {
+      window.alert('This notebook already has 3 images. Remove one before adding another.');
+      return;
+    }
+    const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
+    setUploading((prev) => [...prev, { id, name: file.name, stage: 0, progress: 0 }]);
+    try {
+      await api.uploadDocument(projectId, file, (pct) => {
+        setUploading((prev) => prev.map((u) =>
+          u.id === id ? { ...u, progress: pct / 100, stage: pct >= 100 ? 1 : 0 } : u
+        ));
+      });
+      // BE processes synchronously; simulate stage walk during the round-trip
+      setUploading((prev) => prev.map((u) =>
+        u.id === id ? { ...u, stage: STAGES.length - 1, progress: 1 } : u
+      ));
+    } catch (err) {
+      console.error('Upload failed:', err);
+      window.alert(`Upload failed: ${(err as Error).message}`);
+    } finally {
+      setUploading((prev) => prev.filter((u) => u.id !== id));
+      onChange();
+    }
+  }, [imageCount, projectId, onChange]);
+
+  const startUrlImport = useCallback(async () => {
+    const url = window.prompt('Paste a URL to import into this notebook:')?.trim();
+    if (!url) return;
+    const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
+    setUploading((prev) => [...prev, { id, name: url, stage: 1, progress: 0.2 }]);
+    try {
+      await api.importUrlDocument(projectId, url);
+      setUploading((prev) => prev.map((u) =>
+        u.id === id ? { ...u, stage: STAGES.length - 1, progress: 1 } : u
+      ));
+    } catch (err) {
+      console.error('URL import failed:', err);
+      window.alert(`URL import failed: ${(err as Error).message}`);
+    } finally {
+      setUploading((prev) => prev.filter((u) => u.id !== id));
+      onChange();
+    }
+  }, [projectId, onChange]);
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    files.forEach((f) => startUpload(f));
+  };
+
+  const onPick = (files: FileList | null) => {
+    if (!files) return;
+    Array.from(files).forEach((f) => startUpload(f));
+  };
+
+  const onRemove = async (docId: string) => {
+    if (!window.confirm('Remove this document from the notebook?')) return;
+    try {
+      await api.deleteDocument(projectId, docId);
+      onChange();
+    } catch (err) {
+      window.alert(`Delete failed: ${(err as Error).message}`);
+    }
+  };
+
+  return (
+    <div style={{
+      background: t.surface,
+      border: `1px solid ${t.border}`,
+      borderRadius: 14,
+      padding: 16,
+      display: 'flex', flexDirection: 'column',
+      overflow: 'hidden',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <Icon name="folder" size={15} color={accent.hue} />
+        <div style={{
+          fontSize: 13, fontWeight: 600, color: t.text,
+          fontFamily: 'Geist, system-ui, sans-serif',
+          letterSpacing: '0.02em', textTransform: 'uppercase',
+        }}>Sources</div>
+        <div style={{
+          marginLeft: 'auto', fontSize: 11, color: t.text3,
+          fontFamily: 'Geist Mono, monospace',
+        }}>{documents.length}</div>
+      </div>
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={handleDrop}
+        onClick={() => fileInputRef.current?.click()}
+        style={{
+          border: `1.5px dashed ${dragOver ? accent.hue : `${accent.hue}50`}`,
+          background: dragOver ? `${accent.hue}10` : `${accent.hue}06`,
+          borderRadius: 10,
+          padding: '14px 12px',
+          display: 'flex', alignItems: 'center', gap: 10,
+          cursor: 'pointer',
+          transition: 'all 200ms',
+          marginBottom: 12,
+        }}
+      >
+        <input
+          ref={fileInputRef}
+          type="file" accept={ACCEPT_ATTR} multiple
+          style={{ display: 'none' }}
+          onChange={(e) => { onPick(e.target.files); e.target.value = ''; }}
+        />
+        <div style={{
+          width: 32, height: 32, borderRadius: 8,
+          background: accent.soft,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0,
+          transform: dragOver ? 'translateY(-2px)' : 'translateY(0)',
+          transition: 'transform 200ms',
+        }}>
+          <Icon name="upload" size={16} color={accent.hue} stroke={1.8} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontSize: 12.5, fontWeight: 600, color: t.text,
+            fontFamily: 'Geist, system-ui, sans-serif',
+          }}>
+            {dragOver ? 'Drop to upload' : 'Drop files or click to add sources'}
+          </div>
+          <div style={{ fontSize: 10.5, color: t.text3, marginTop: 1 }}>
+            PDF, URL, Markdown, TXT, DOCX, Excel, CSV, images · max 20 MB · 3 image limit
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+        <button
+          onClick={startUrlImport}
+          style={{
+            flex: 1,
+            padding: '9px 12px',
+            borderRadius: 9,
+            border: `1px solid ${t.border}`,
+            background: t.surface,
+            color: t.text,
+            fontSize: 12,
+            fontWeight: 600,
+            fontFamily: 'Geist, system-ui, sans-serif',
+            cursor: 'pointer',
+          }}
+        >
+          Import URL
+        </button>
+      </div>
+
+      <div style={{ flex: 1, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {documents.length === 0 && uploading.length === 0 && (
+          <div style={{
+            padding: '24px 12px', textAlign: 'center',
+            fontSize: 11.5, color: t.text3, lineHeight: 1.5,
+            fontFamily: 'Geist, system-ui, sans-serif',
+          }}>
+            No sources yet. Add files or import a URL to start.
+          </div>
+        )}
+        {documents.map((doc) => (
+          <SourceRow key={doc.id} doc={doc} onRemove={onRemove} />
+        ))}
+        {uploading.map((u) => (
+          <UploadRow key={u.id} entry={u} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SourceRow({ doc, onRemove }: { doc: BackendDocument; onRemove: (id: string) => void }) {
+  const { t, mode, accent } = useTheme();
+  const tone = Theme[mode];
+  void tone;
+  const [hover, setHover] = useState(false);
+  const badge = doc.status === 'processed' ? 'Ready'
+    : doc.status === 'error' ? 'Failed'
+    : 'Processing';
+  const badgeColor = doc.status === 'processed' ? '#16A34A'
+    : doc.status === 'error' ? '#DC2626'
+    : '#F59E0B';
+  const descriptor = getDocumentDescriptor(doc);
+  return (
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 10,
+        padding: '8px 10px', borderRadius: 8,
+        background: hover ? t.muted : 'transparent',
+        position: 'relative',
+      }}
+    >
+      <div style={{
+        width: 28, height: 28, borderRadius: 6,
+        background: accent.soft, border: `1px solid ${accent.hue}33`,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+      }}>
+        <Icon name="file-text" size={14} color={accent.hue} />
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{
+          fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
+          color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          marginBottom: 2,
+        }}>{doc.name}</div>
+        <div style={{
+          fontSize: 10, color: t.text3,
+          fontFamily: 'Geist, system-ui, sans-serif',
+          display: 'flex', alignItems: 'center', gap: 6,
+        }}>
+          <span>{descriptor}</span>
+          <span>·</span>
+          <span>{doc.chunksCreated} chunks</span>
+          <span>·</span>
+          <span style={{ color: badgeColor, fontWeight: 600 }}>{badge}</span>
+        </div>
+      </div>
+      {hover && (
+        <button
+          onClick={() => onRemove(doc.id)}
+          title="Remove from notebook"
+          style={{
+            background: 'transparent', border: 'none', cursor: 'pointer',
+            padding: 4, color: t.text3,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            borderRadius: 4,
+          }}
+        >
+          <Icon name="trash" size={13} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function getExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot >= 0 ? name.slice(dot).toLowerCase() : '';
+}
+
+function getDocumentDescriptor(doc: BackendDocument): string {
+  const count = doc.pageCount || 0;
+  const label = getDocumentCountLabel(doc.kind, count);
+  return `${count} ${label}`;
+}
+
+function getDocumentCountLabel(kind: BackendDocumentKind | undefined, count: number): string {
+  switch (kind) {
+    case 'xlsx':
+      return count === 1 ? 'section' : 'sections';
+    case 'image':
+      return count === 1 ? 'image' : 'images';
+    case 'url':
+    case 'markdown':
+    case 'text':
+    case 'docx':
+      return count === 1 ? 'section' : 'sections';
+    case 'pdf':
+    default:
+      return count === 1 ? 'page' : 'pages';
+  }
+}
+
+function UploadRow({ entry }: { entry: UploadEntry }) {
+  const { t, accent } = useTheme();
+  return (
+    <div style={{
+      display: 'flex', flexDirection: 'column',
+      padding: '8px 10px', borderRadius: 8,
+      background: t.muted,
+      gap: 6,
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{
+          width: 28, height: 28, borderRadius: 6,
+          background: accent.soft,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          flexShrink: 0,
+        }}>
+          <MiniSpinner size={13} color={accent.hue} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
+            color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            marginBottom: 2,
+          }}>{entry.name}</div>
+          <div style={{
+            fontSize: 10, color: accent.hue, fontWeight: 500,
+            fontFamily: 'Geist, system-ui, sans-serif',
+          }}>{STAGES[Math.min(entry.stage, STAGES.length - 1)]}…</div>
+        </div>
+      </div>
+      <div style={{ height: 3, background: t.border, borderRadius: 2, overflow: 'hidden' }}>
+        <div style={{
+          height: '100%', width: `${entry.progress * 100}%`,
+          background: accent.hue,
+          transition: 'width 120ms linear',
+        }} />
+      </div>
+    </div>
+  );
+}

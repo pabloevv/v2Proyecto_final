@@ -20,23 +20,66 @@ export function retrieveRelevantChunks(
 
   const queryTerms = tokenize(query);
   if (queryTerms.length === 0) return [];
+  const normalizedQuery = normalizeText(query);
 
   // Compute IDF for each query term across all chunks
   const idf = computeIDF(queryTerms, chunks);
 
   // Score each chunk
   const scored: ScoredChunk[] = chunks.map((chunk) => {
-    const score = computeTFIDFScore(queryTerms, chunk.content, idf);
+    const score = computeTFIDFScore(
+      queryTerms,
+      chunk.content,
+      idf,
+      normalizedQuery
+    );
     return { chunk, score };
   });
 
   // Filter by minimum score and sort descending
-  const filtered = scored
+  const sorted = scored.sort((a, b) => b.score - a.score);
+  const filtered = sorted
     .filter((s) => s.score >= minScore)
-    .sort((a, b) => b.score - a.score)
     .slice(0, maxChunks);
 
+  if (filtered.length > 0) {
+    return filtered;
+  }
+
+  // Fallback: if lexical matching found something but scores stayed low,
+  // keep the strongest positive matches instead of hard-blocking.
+  const positiveMatches = sorted
+    .filter((s) => s.score > 0)
+    .slice(0, Math.min(maxChunks, 4));
+
+  if (positiveMatches.length > 0) {
+    return positiveMatches;
+  }
+
   return filtered;
+}
+
+export function isSummaryQuery(query: string): boolean {
+  const normalized = normalizeText(query);
+  return SUMMARY_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+export function getSummaryFallbackChunks(
+  chunks: ChunkRecord[],
+  maxChunks: number
+): ScoredChunk[] {
+  return [...chunks]
+    .sort((a, b) => {
+      if (a.documentId !== b.documentId) {
+        return a.documentId.localeCompare(b.documentId);
+      }
+      return a.chunkIndex - b.chunkIndex;
+    })
+    .slice(0, maxChunks)
+    .map((chunk, index) => ({
+      chunk,
+      score: Math.max(0.2 - index * 0.01, 0.05),
+    }));
 }
 
 /**
@@ -82,9 +125,10 @@ function computeIDF(
 function computeTFIDFScore(
   queryTerms: string[],
   content: string,
-  idf: Map<string, number>
+  idf: Map<string, number>,
+  normalizedQuery: string
 ): number {
-  const contentLower = content.toLowerCase();
+  const contentLower = normalizeText(content);
   const contentTokens = tokenize(content);
   const contentLength = contentTokens.length || 1;
 
@@ -109,7 +153,7 @@ function computeTFIDFScore(
   // Boost for exact phrase matches
   const queryPhrase = queryTerms.join(" ");
   if (contentLower.includes(queryPhrase)) {
-    score *= 1.5;
+    score *= 2;
   }
 
   // Boost for having many query terms present
@@ -119,7 +163,22 @@ function computeTFIDFScore(
   const coverage = termsPresent / queryTerms.length;
   score *= 0.5 + coverage * 0.5;
 
+  // Strong boost for direct substring matches on the raw normalized query.
+  if (normalizedQuery.length > 2 && contentLower.includes(normalizedQuery)) {
+    score += 0.35;
+  } else if (coverage > 0) {
+    score += coverage * 0.08;
+  }
+
   return score;
+}
+
+function normalizeText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\sáéíóúñüà-ÿ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 const STOP_WORDS = new Set([
@@ -136,5 +195,23 @@ const STOP_WORDS = new Set([
   // Spanish stop words
   "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del",
   "en", "con", "por", "para", "es", "son", "fue", "ser", "está",
-  "como", "más", "pero", "sus", "le", "ya", "se", "que",
+  "como", "más", "pero", "sus", "le", "ya", "se", "que", "qué",
+  "este", "esta", "estos", "estas", "documento", "documentos",
 ]);
+
+const SUMMARY_PATTERNS = [
+  /de que nos habla/,
+  /de qué nos habla/,
+  /de que trata/,
+  /de qué trata/,
+  /de que va/,
+  /de qué va/,
+  /resume/,
+  /resumen/,
+  /resum[eé] el documento/,
+  /summari[sz]e/,
+  /summary/,
+  /overview/,
+  /what is this document about/,
+  /what does this document talk about/,
+];

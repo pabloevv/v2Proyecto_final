@@ -13,11 +13,19 @@ export interface AiResponse {
   };
 }
 
-const NVIDIA_BASE_URL =
-  process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1";
-const NVIDIA_MODEL =
-  process.env.NVIDIA_MODEL || "meta/llama-3.1-8b-instruct";
-const AI_MODEL_TOKEN = process.env.AI_MODEL_TOKEN || "";
+interface ProviderPayload {
+  model?: string;
+  choices?: Array<{
+    message?: {
+      content?: string;
+    };
+  }>;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
+}
 
 /**
  * Calls the NVIDIA NIM API (OpenAI-compatible) to generate a response.
@@ -29,27 +37,42 @@ export async function callAiProvider(
     maxTokens?: number;
   }
 ): Promise<AiResponse> {
-  if (!AI_MODEL_TOKEN) {
-    throw new Error("AI_MODEL_TOKEN is not configured");
+  const nvidiaBaseUrl =
+    process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1";
+  const nvidiaModel =
+    process.env.NVIDIA_MODEL || "google/gemma-4-31b-it";
+  const aiModelToken =
+    process.env.NVIDIA_API_KEY ||
+    process.env.NVIDIA_API_TOKEN ||
+    process.env.AI_MODEL_TOKEN ||
+    "";
+
+  if (!aiModelToken) {
+    throw new Error("NVIDIA_API_KEY is not configured");
   }
 
-  const url = `${NVIDIA_BASE_URL}/chat/completions`;
+  const url = `${nvidiaBaseUrl}/chat/completions`;
 
   const body = {
-    model: NVIDIA_MODEL,
+    model: nvidiaModel,
     messages,
-    temperature: options?.temperature ?? 0.3,
+    temperature: options?.temperature ?? 0.4,
     max_tokens: options?.maxTokens ?? 1024,
-    top_p: 0.9,
+    top_p: 0.95,
+    stream: false,
+    chat_template_kwargs: {
+      enable_thinking: false,
+    },
   };
 
-  console.log(`🤖 Calling NVIDIA NIM API (${NVIDIA_MODEL})...`);
+  console.log(`🤖 Calling NVIDIA NIM API (${nvidiaModel})...`);
 
   const response = await fetch(url, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: `Bearer ${AI_MODEL_TOKEN}`,
+      Accept: "application/json",
+      Authorization: `Bearer ${aiModelToken}`,
     },
     body: JSON.stringify(body),
   });
@@ -62,7 +85,7 @@ export async function callAiProvider(
     );
   }
 
-  const data = await response.json();
+  const data = (await response.json()) as ProviderPayload;
 
   const choice = data.choices?.[0];
   if (!choice?.message?.content) {
@@ -71,12 +94,12 @@ export async function callAiProvider(
 
   return {
     content: choice.message.content.trim(),
-    model: data.model || NVIDIA_MODEL,
+    model: data.model || nvidiaModel,
     usage: data.usage
       ? {
-          promptTokens: data.usage.prompt_tokens,
-          completionTokens: data.usage.completion_tokens,
-          totalTokens: data.usage.total_tokens,
+          promptTokens: data.usage.prompt_tokens ?? 0,
+          completionTokens: data.usage.completion_tokens ?? 0,
+          totalTokens: data.usage.total_tokens ?? 0,
         }
       : undefined,
   };

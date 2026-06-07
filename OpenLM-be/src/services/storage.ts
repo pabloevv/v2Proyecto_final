@@ -1,5 +1,6 @@
 import fs from "fs/promises";
 import path from "path";
+import type { DocumentKind } from "./document-extractor";
 
 // ──── Types ────
 export interface ProjectRecord {
@@ -19,6 +20,10 @@ export interface DocumentRecord {
   chunksCreated: number;
   status: "processing" | "processed" | "error";
   createdAt: string;
+  kind?: DocumentKind;
+  mimeType?: string;
+  sourceUrl?: string;
+  storedFilename?: string;
 }
 
 export interface ChunkRecord {
@@ -27,6 +32,7 @@ export interface ChunkRecord {
   projectId: string;
   content: string;
   pageNumber: number;
+  locationLabel?: string;
   chunkIndex: number;
   tokenEstimate: number;
 }
@@ -42,12 +48,14 @@ const STORAGE_DIR = path.resolve(process.cwd(), "storage");
 const DB_PATH = path.join(STORAGE_DIR, "db.json");
 const FILES_DIR = path.join(STORAGE_DIR, "files");
 const UPLOADS_DIR = path.join(STORAGE_DIR, "uploads");
+const PROJECTS_DIR = path.join(STORAGE_DIR, "projects");
 
 // ──── Initialization ────
 export async function initStorage(): Promise<void> {
   await fs.mkdir(STORAGE_DIR, { recursive: true });
   await fs.mkdir(FILES_DIR, { recursive: true });
   await fs.mkdir(UPLOADS_DIR, { recursive: true });
+  await fs.mkdir(PROJECTS_DIR, { recursive: true });
 
   try {
     await fs.access(DB_PATH);
@@ -87,6 +95,7 @@ export async function createProject(
   const db = await readDb();
   db.projects.push(project);
   await writeDb(db);
+  await ensureProjectStorage(project.id);
   return project;
 }
 
@@ -115,6 +124,7 @@ export async function deleteProject(id: string): Promise<boolean> {
   db.documents = db.documents.filter((d) => d.projectId !== id);
   db.chunks = db.chunks.filter((c) => c.projectId !== id);
   await writeDb(db);
+  await fs.rm(getProjectStorageDir(id), { recursive: true, force: true });
   return true;
 }
 
@@ -197,6 +207,30 @@ export async function deleteChunksByDocument(
 // ──── File Paths ────
 export function getUploadPath(filename: string): string {
   return path.join(UPLOADS_DIR, filename);
+}
+
+export function getProjectsDir(): string {
+  return PROJECTS_DIR;
+}
+
+export function getProjectStorageDir(projectId: string): string {
+  return path.join(PROJECTS_DIR, projectId);
+}
+
+export function getProjectUploadsDir(projectId: string): string {
+  return path.join(getProjectStorageDir(projectId), "uploads");
+}
+
+export function getProjectUploadPath(
+  projectId: string,
+  filename: string
+): string {
+  return path.join(getProjectUploadsDir(projectId), filename);
+}
+
+export async function ensureProjectStorage(projectId: string): Promise<void> {
+  await fs.mkdir(getProjectStorageDir(projectId), { recursive: true });
+  await fs.mkdir(getProjectUploadsDir(projectId), { recursive: true });
 }
 
 export function getFilesDir(): string {

@@ -1,48 +1,69 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-
-type Theme = 'light' | 'dark';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Theme, Accents, type ThemeMode, type ThemeTokens } from '../theme/tokens.ts';
+import type { AccentColors, AccentPalette } from '../types/index.ts';
 
 interface ThemeContextValue {
-  theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (t: Theme) => void;
+  mode: ThemeMode;
+  t: ThemeTokens;
+  accent: AccentColors;
+  accentKey: AccentPalette;
+  setMode: (m: ThemeMode) => void;
+  toggleMode: () => void;
+  setAccent: (a: AccentPalette) => void;
 }
 
-const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+const ThemeCtx = createContext<ThemeContextValue | undefined>(undefined);
 
-const STORAGE_KEY = 'openlm-theme';
+const MODE_KEY = 'openlm-theme';
+const ACCENT_KEY = 'openlm-accent';
 
-function getInitialTheme(): Theme {
+function initialMode(): ThemeMode {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'light' || stored === 'dark') return stored;
+    const v = localStorage.getItem(MODE_KEY);
+    if (v === 'light' || v === 'dark') return v;
   } catch { /* ignore */ }
-  // Default to dark
-  return 'dark';
+  return 'light';
+}
+
+function initialAccent(): AccentPalette {
+  try {
+    const v = localStorage.getItem(ACCENT_KEY);
+    if (v && v in Accents) return v as AccentPalette;
+  } catch { /* ignore */ }
+  return 'legal';
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(getInitialTheme);
+  const [mode, setModeState] = useState<ThemeMode>(initialMode);
+  const [accentKey, setAccentState] = useState<AccentPalette>(initialAccent);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch { /* ignore */ }
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', mode);
+    try { localStorage.setItem(MODE_KEY, mode); } catch { /* ignore */ }
+  }, [mode]);
 
-  const toggleTheme = () => setThemeState(t => (t === 'dark' ? 'light' : 'dark'));
-  const setTheme = (t: Theme) => setThemeState(t);
+  useEffect(() => {
+    try { localStorage.setItem(ACCENT_KEY, accentKey); } catch { /* ignore */ }
+    document.documentElement.style.setProperty('--accent', Accents[accentKey].hue);
+    document.documentElement.style.setProperty('--accent-soft', Accents[accentKey].soft);
+    document.documentElement.style.setProperty('--accent-glow', Accents[accentKey].glow);
+  }, [accentKey]);
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  const value = useMemo<ThemeContextValue>(() => ({
+    mode,
+    t: Theme[mode],
+    accent: Accents[accentKey],
+    accentKey,
+    setMode: setModeState,
+    toggleMode: () => setModeState((m) => (m === 'dark' ? 'light' : 'dark')),
+    setAccent: setAccentState,
+  }), [mode, accentKey]);
+
+  return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }
 
 export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
+  const ctx = useContext(ThemeCtx);
   if (!ctx) throw new Error('useTheme must be used within ThemeProvider');
   return ctx;
 }
