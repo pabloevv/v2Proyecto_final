@@ -29,6 +29,9 @@ export interface SourceReference {
   locationLabel: string;
   chunkId: string;
   score: number;
+  /** Exact text the AI was given for this source — cached client-side so the
+   *  user can inspect the referenced passage without another AI call. */
+  content: string;
 }
 
 /**
@@ -132,6 +135,7 @@ async function buildSources(
       locationLabel: getLocationLabel(chunk.pageNumber, chunk.locationLabel),
       chunkId: chunk.id,
       score: Math.round(score * 10000) / 10000,
+      content: chunk.content,
     });
   }
 

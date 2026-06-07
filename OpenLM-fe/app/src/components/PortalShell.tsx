@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { OpenLMWordmark } from '../ui/Logo.tsx';
@@ -8,7 +9,7 @@ interface NavSpec {
   icon: IconName;
   label: string;
   id: string;
-  onClick?: () => void;
+  path: string;
 }
 
 interface Props {
@@ -20,16 +21,17 @@ interface Props {
   onSignOut?: () => void;
 }
 
-export function PortalShell({ children, active, user, onBack, breadcrumb, onSignOut }: Props) {
+export function PortalShell({ children, active, user, breadcrumb, onSignOut }: Props) {
   const { t, mode, accent, toggleMode } = useTheme();
+  const navigate = useNavigate();
   const isDark = mode === 'dark';
 
   const items: NavSpec[] = [
-    { icon: 'home', label: 'Dashboard', id: 'dashboard', onClick: () => onBack?.() },
-    { icon: 'folder', label: 'All notebooks', id: 'notebooks' },
-    { icon: 'clock', label: 'Recent questions', id: 'recent' },
-    { icon: 'file-text', label: 'Files', id: 'files' },
-    { icon: 'users', label: 'Teams', id: 'teams' },
+    { icon: 'home', label: 'Dashboard', id: 'dashboard', path: '/dashboard' },
+    { icon: 'folder', label: 'All notebooks', id: 'notebooks', path: '/notebooks' },
+    { icon: 'clock', label: 'Recent questions', id: 'recent', path: '/recent' },
+    { icon: 'file-text', label: 'Files', id: 'files', path: '/files' },
+    { icon: 'users', label: 'Teams', id: 'teams', path: '/teams' },
   ];
 
   return (
@@ -49,7 +51,7 @@ export function PortalShell({ children, active, user, onBack, breadcrumb, onSign
         {items.map((it) => {
           const isActive = it.id === active;
           return (
-            <button key={it.id} onClick={it.onClick} style={{
+            <button key={it.id} onClick={() => navigate(it.path)} style={{
               display: 'flex', alignItems: 'center', gap: 11,
               padding: '9px 12px', borderRadius: 8,
               color: isActive ? (isDark ? '#fff' : t.text) : t.text2,
@@ -111,11 +113,15 @@ export function PortalShell({ children, active, user, onBack, breadcrumb, onSign
           </button>
         )}
 
-        <div style={{
-          padding: '10px 10px', display: 'flex', alignItems: 'center', gap: 10,
-          borderTop: `1px solid ${t.border}`,
-          marginTop: 6,
-        }}>
+        <div
+          onClick={() => navigate('/settings')}
+          title="Account settings"
+          style={{
+            padding: '10px 10px', display: 'flex', alignItems: 'center', gap: 10,
+            borderTop: `1px solid ${t.border}`,
+            marginTop: 6, cursor: 'pointer',
+          }}
+        >
           <div style={{
             width: 30, height: 30, borderRadius: 15,
             background: 'linear-gradient(135deg, #6366F1, #A855F7)',

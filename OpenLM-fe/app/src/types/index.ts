@@ -53,6 +53,7 @@ export interface BackendDocument {
   kind?: BackendDocumentKind;
   mimeType?: string;
   sourceUrl?: string;
+  storedFilename?: string;
 }
 
 /* Workspace document — BE record + derived display fields */
@@ -67,6 +68,8 @@ export interface BackendSource {
   locationLabel: string;
   chunkId: string;
   score: number;
+  /** Exact passage the AI used — cached so the user can inspect it offline. */
+  content?: string;
 }
 
 export type AskStatus = 'answered' | 'blocked' | 'error';

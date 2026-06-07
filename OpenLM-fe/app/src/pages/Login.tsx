@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode
 import { useNavigate } from 'react-router-dom';
 import { BrandPanelAnimation } from '../components/BrandPanelAnimation.tsx';
 import { useSession } from '../context/SessionContext.tsx';
+import * as api from '../api/client.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { OpenLMWordmark } from '../ui/Logo.tsx';
 import { MiniSpinner } from '../ui/Spinner.tsx';
@@ -37,14 +38,21 @@ export function LoginPage() {
     e.preventDefault();
     if (loading || success) return;
     setLoading(true);
-    window.setTimeout(() => {
-      setLoading(false);
-      setSuccess(true);
-      const name = email.split('@')[0]
+    window.setTimeout(async () => {
+      const derived = email.split('@')[0]
         .split(/[._-]/)
         .filter(Boolean)
         .map((p) => p[0].toUpperCase() + p.slice(1))
         .join(' ') || 'Team Member';
+      // Prefer the name saved on the backend; seed it on first sign-in.
+      let name = derived;
+      try {
+        const profile = await api.getProfile(email);
+        if (profile?.name) name = profile.name;
+        else await api.updateProfile(email, derived);
+      } catch { /* backend offline — fall back to the derived name */ }
+      setLoading(false);
+      setSuccess(true);
       signIn({ email, name });
       window.setTimeout(() => navigate('/dashboard'), 400);
     }, 700);

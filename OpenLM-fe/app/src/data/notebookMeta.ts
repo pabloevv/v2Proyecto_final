@@ -110,5 +110,23 @@ export function readChat(projectId: string): ChatMessage[] {
 }
 
 export function writeChat(projectId: string, messages: ChatMessage[]): void {
-  try { localStorage.setItem(CHAT_KEY(projectId), JSON.stringify(messages)); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(CHAT_KEY(projectId), JSON.stringify(pruneSourceCache(messages)));
+  } catch { /* ignore */ }
+}
+
+/* Keep the heavy cached source passages only for the last N answers, so the
+   "jump to reference" cache stays bounded. Older answers keep their source
+   metadata (name, page, score) but drop the full text. */
+const SOURCE_CACHE_KEEP = 3;
+
+function pruneSourceCache(messages: ChatMessage[], keep = SOURCE_CACHE_KEEP): ChatMessage[] {
+  const assistantIdx: number[] = [];
+  messages.forEach((m, i) => { if (m.role === 'assistant') assistantIdx.push(i); });
+  const keepSet = new Set(assistantIdx.slice(-keep));
+  return messages.map((m, i) => {
+    if (m.role !== 'assistant' || keepSet.has(i)) return m;
+    if (!m.sources.some((s) => s.content)) return m;
+    return { ...m, sources: m.sources.map((s) => ({ ...s, content: undefined })) };
+  });
 }

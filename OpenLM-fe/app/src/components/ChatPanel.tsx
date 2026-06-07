@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import * as api from '../api/client.ts';
@@ -128,6 +129,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
             key={m.id}
             message={m}
             documents={documents}
+            projectId={projectId}
             isOpen={m.role === 'assistant' && m.id === openSourceMessageId}
             onToggleSources={() =>
               setOpenSourceMessageId((curr) => (curr === m.id ? null : m.id))
@@ -297,10 +299,11 @@ function EmptyChat({
 }
 
 function MessageBlock({
-  message, documents, isOpen, onToggleSources,
+  message, documents, projectId, isOpen, onToggleSources,
 }: {
   message: ChatMessage;
   documents: BackendDocument[];
+  projectId: string;
   isOpen: boolean;
   onToggleSources: () => void;
 }) {
@@ -325,24 +328,30 @@ function MessageBlock({
       </div>
     );
   }
-  return <AssistantBlock message={message} documents={documents} isOpen={isOpen} onToggleSources={onToggleSources} />;
+  return <AssistantBlock message={message} documents={documents} projectId={projectId} isOpen={isOpen} onToggleSources={onToggleSources} />;
 }
 
 function AssistantBlock({
-  message, documents, isOpen,
+  message, documents, projectId, isOpen,
 }: {
   message: AssistantMessage;
   documents: BackendDocument[];
+  projectId: string;
   isOpen: boolean;
   onToggleSources: () => void;
 }) {
   void isOpen;
   const { t, accent } = useTheme();
   const [copied, setCopied] = useState(false);
+  const [openIdx, setOpenIdx] = useState<number | null>(null);
   const handleCopy = () => {
     try { navigator.clipboard.writeText(message.content); } catch { /* ignore */ }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1500);
+  };
+  // Clicking an inline [Source N] citation opens that source's chip popover.
+  const onCite = (n: number) => {
+    if (n >= 1 && n <= message.sources.length) setOpenIdx((c) => (c === n - 1 ? null : n - 1));
   };
   return (
     <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -383,14 +392,22 @@ function AssistantBlock({
                 fontFamily: 'Geist, system-ui, sans-serif',
                 fontSize: 15, lineHeight: 1.65, color: t.text,
                 margin: '0 0 12px',
-              }}>{para}</p>
+              }}>{renderWithCitations(para, accent.hue, onCite)}</p>
             ))}
 
             {!message.blocked && message.sources.length > 0 && (
               <div style={{ marginTop: 10 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {message.sources.map((src, i) => (
-                    <SourceChip key={i} idx={i + 1} src={src} doc={documents.find((d) => d.id === src.documentId)} />
+                    <SourceChip
+                      key={i}
+                      idx={i + 1}
+                      src={src}
+                      doc={documents.find((d) => d.id === src.documentId)}
+                      projectId={projectId}
+                      open={openIdx === i}
+                      onToggle={() => setOpenIdx((c) => (c === i ? null : i))}
+                    />
                   ))}
                 </div>
               </div>
@@ -420,64 +437,185 @@ function AssistantBlock({
   );
 }
 
-function SourceChip({ idx, src, doc }: { idx: number; src: BackendSource; doc: BackendDocument | undefined }) {
+/* Render answer text, turning [Source N - ...] / [Fuente N ...] tokens into
+   colored, clickable citations that open the matching source. */
+function renderWithCitations(
+  text: string,
+  accentHue: string,
+  onCite: (n: number) => void,
+): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const re = /\[\s*(?:source|fuente)\s*(\d+)[^\]]*\]/gi;
+  let last = 0;
+  let key = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) nodes.push(text.slice(last, m.index));
+    const n = parseInt(m[1], 10);
+    nodes.push(
+      <span
+        key={`cite-${key++}`}
+        onClick={() => onCite(n)}
+        title="Ver fuente"
+        style={{
+          color: accentHue, fontWeight: 600, cursor: 'pointer',
+          borderBottom: `1px dotted ${accentHue}`, padding: '0 1px',
+          whiteSpace: 'nowrap',
+        }}
+      >{m[0]}</span>,
+    );
+    last = re.lastIndex;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function SourceChip({
+  idx, src, doc, projectId, open, onToggle,
+}: {
+  idx: number;
+  src: BackendSource;
+  doc: BackendDocument | undefined;
+  projectId: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const { t, accent } = useTheme();
-  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [coords, setCoords] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
   const relevance = src.score >= 0.6 ? 'High' : src.score >= 0.4 ? 'Med' : 'Low';
+  const canOpenFile = !!doc?.storedFilename;
+  const openFile = () => {
+    const page = doc?.kind === 'pdf' ? src.pageNumber : undefined;
+    window.open(api.documentFileUrl(projectId, src.documentId, page), '_blank', 'noopener');
+  };
+
+  // Position the popover in a body-level portal so the chat's overflow can't
+  // clip it. Flip above the chip when there isn't room below.
+  useLayoutEffect(() => {
+    if (!open || !btnRef.current) { setCoords(null); return; }
+    const r = btnRef.current.getBoundingClientRect();
+    const W = 380, MAXH = 320, M = 8;
+    const left = Math.max(M, Math.min(r.left, window.innerWidth - W - M));
+    const spaceBelow = window.innerHeight - r.bottom;
+    if (spaceBelow >= MAXH || spaceBelow >= r.top) {
+      setCoords({ left, top: r.bottom + 6 });
+    } else {
+      setCoords({ left, bottom: window.innerHeight - r.top + 6 });
+    }
+  }, [open]);
+
+  // Close on scroll (capture catches the inner chat scroll) or resize, so the
+  // fixed popover never drifts away from its chip.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => onToggle();
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open, onToggle]);
+
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={() => setOpen((o) => !o)}
+        ref={btnRef}
+        onClick={onToggle}
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 8,
           padding: '6px 10px 6px 6px', borderRadius: 999,
-          background: open ? accent.soft : t.muted,
-          border: `1px solid ${open ? accent.hue : t.border}`,
+          background: open ? accent.hue : accent.soft,
+          border: `1px solid ${accent.hue}`,
           fontFamily: 'Geist, system-ui, sans-serif',
-          fontSize: 11.5, color: t.text2,
+          fontSize: 11.5, color: open ? '#fff' : accent.hue,
           cursor: 'pointer', maxWidth: 320,
           transition: 'all 120ms',
         }}
       >
         <span style={{
           width: 18, height: 18, borderRadius: 9, flexShrink: 0,
-          background: accent.hue, color: '#fff',
+          background: open ? '#fff' : accent.hue, color: open ? accent.hue : '#fff',
           display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
           fontSize: 10, fontWeight: 700, fontFamily: 'Geist Mono, monospace',
         }}>{idx}</span>
         <span style={{
           fontFamily: 'Geist Mono, monospace', fontSize: 10.5,
-          color: t.text, fontWeight: 500,
+          color: open ? '#fff' : accent.hue, fontWeight: 600,
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{doc?.name || src.documentName}</span>
-        <span style={{ color: t.text3 }}>· {src.locationLabel}</span>
+        <span style={{ color: open ? '#ffffffcc' : `${accent.hue}aa` }}>· {src.locationLabel}</span>
       </button>
-      {open && (
-        <div style={{
-          position: 'absolute', top: '100%', left: 0, marginTop: 6,
-          width: 360, padding: 14, borderRadius: 10,
-          background: t.surface, border: `1px solid ${t.border}`,
-          boxShadow: '0 12px 32px rgba(0,0,0,0.12)',
-          zIndex: 10,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-            <Icon name="file-text" size={12} color={accent.hue} />
-            <span style={{
-              fontFamily: 'Geist Mono, monospace', fontSize: 11,
-              color: t.text, fontWeight: 500,
-              flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-            }}>{doc?.name || src.documentName}</span>
-            <span style={{ fontSize: 10, color: t.text3 }}>{src.locationLabel}</span>
-          </div>
+      {open && coords && createPortal(
+        <>
+          <div
+            onClick={onToggle}
+            style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'transparent' }}
+          />
           <div style={{
-            marginTop: 4, fontSize: 10.5, color: t.text3, fontWeight: 500,
-            display: 'flex', alignItems: 'center', gap: 8,
+            position: 'fixed', left: coords.left,
+            ...(coords.top !== undefined ? { top: coords.top } : { bottom: coords.bottom }),
+            width: 380, maxHeight: 320, overflow: 'auto',
+            padding: 14, borderRadius: 10,
+            background: t.surface, border: `1px solid ${accent.hue}55`,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.22)',
+            zIndex: 9999,
           }}>
-            <span style={{ color: relevance === 'High' ? accent.hue : t.text2, fontWeight: 600 }}>
-              {relevance} relevance · score {src.score.toFixed(2)}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+              <Icon name="file-text" size={12} color={accent.hue} />
+              <span style={{
+                fontFamily: 'Geist Mono, monospace', fontSize: 11,
+                color: t.text, fontWeight: 500,
+                flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              }}>{doc?.name || src.documentName}</span>
+              <span style={{ fontSize: 10, color: t.text3 }}>{src.locationLabel}</span>
+            </div>
+
+            {src.content ? (
+              <div style={{
+                fontFamily: 'Geist, system-ui, sans-serif',
+                fontSize: 12, lineHeight: 1.55, color: t.text2,
+                maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap',
+                padding: '8px 10px', borderRadius: 8, background: t.muted,
+                borderLeft: `2px solid ${accent.hue}`,
+              }}>{src.content}</div>
+            ) : (
+              <div style={{ fontSize: 11.5, color: t.text3, fontStyle: 'italic' }}>
+                Cached passage not available for this answer.
+              </div>
+            )}
+
+            <div style={{
+              marginTop: 10, display: 'flex', alignItems: 'center', gap: 10,
+            }}>
+              <span style={{
+                fontSize: 10.5, fontWeight: 600,
+                color: relevance === 'High' ? accent.hue : t.text2,
+              }}>
+                {relevance} relevance · {src.score.toFixed(2)}
+              </span>
+              <div style={{ flex: 1 }} />
+              {canOpenFile && (
+                <button
+                  onClick={openFile}
+                  style={{
+                    display: 'inline-flex', alignItems: 'center', gap: 5,
+                    padding: '5px 10px', borderRadius: 7,
+                    background: accent.hue, color: '#fff', border: 'none',
+                    fontFamily: 'Geist, system-ui, sans-serif',
+                    fontSize: 11, fontWeight: 600, cursor: 'pointer',
+                  }}
+                >
+                  <Icon name="file-text" size={11} color="#fff" />
+                  {doc?.kind === 'pdf' ? `Open ${src.locationLabel}` : 'Open file'}
+                  <Icon name="arrow-right" size={11} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        </>,
+        document.body,
       )}
     </div>
   );

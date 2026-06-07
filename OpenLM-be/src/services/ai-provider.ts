@@ -40,7 +40,7 @@ export async function callAiProvider(
   const nvidiaBaseUrl =
     process.env.NVIDIA_BASE_URL || "https://integrate.api.nvidia.com/v1";
   const nvidiaModel =
-    process.env.NVIDIA_MODEL || "google/gemma-4-31b-it";
+    process.env.NVIDIA_MODEL || "meta/llama-3.1-8b-instruct";
   const aiModelToken =
     process.env.NVIDIA_API_KEY ||
     process.env.NVIDIA_API_TOKEN ||

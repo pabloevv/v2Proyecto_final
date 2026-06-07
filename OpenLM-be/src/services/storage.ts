@@ -37,10 +37,17 @@ export interface ChunkRecord {
   tokenEstimate: number;
 }
 
+export interface ProfileRecord {
+  email: string;
+  name: string;
+  updatedAt: string;
+}
+
 export interface DbSchema {
   projects: ProjectRecord[];
   documents: DocumentRecord[];
   chunks: ChunkRecord[];
+  profiles: ProfileRecord[];
 }
 
 // ──── Paths ────
@@ -60,7 +67,7 @@ export async function initStorage(): Promise<void> {
   try {
     await fs.access(DB_PATH);
   } catch {
-    const initial: DbSchema = { projects: [], documents: [], chunks: [] };
+    const initial: DbSchema = { projects: [], documents: [], chunks: [], profiles: [] };
     await fs.writeFile(DB_PATH, JSON.stringify(initial, null, 2), "utf-8");
     console.log("📦 Initialized storage/db.json");
   }
@@ -69,7 +76,13 @@ export async function initStorage(): Promise<void> {
 // ──── Read / Write DB ────
 async function readDb(): Promise<DbSchema> {
   const raw = await fs.readFile(DB_PATH, "utf-8");
-  return JSON.parse(raw) as DbSchema;
+  const db = JSON.parse(raw) as Partial<DbSchema>;
+  // Normalize so older db.json files (missing newer collections) stay valid.
+  db.projects ??= [];
+  db.documents ??= [];
+  db.chunks ??= [];
+  db.profiles ??= [];
+  return db as DbSchema;
 }
 
 async function writeDb(db: DbSchema): Promise<void> {
@@ -204,6 +217,33 @@ export async function deleteChunksByDocument(
   await writeDb(db);
 }
 
+// ──── Profiles ────
+export async function getProfileByEmail(
+  email: string
+): Promise<ProfileRecord | undefined> {
+  const db = await readDb();
+  const key = email.trim().toLowerCase();
+  return db.profiles.find((p) => p.email.toLowerCase() === key);
+}
+
+export async function upsertProfile(
+  email: string,
+  name: string
+): Promise<ProfileRecord> {
+  const db = await readDb();
+  const key = email.trim().toLowerCase();
+  const record: ProfileRecord = {
+    email: email.trim(),
+    name: name.trim(),
+    updatedAt: new Date().toISOString(),
+  };
+  const idx = db.profiles.findIndex((p) => p.email.toLowerCase() === key);
+  if (idx === -1) db.profiles.push(record);
+  else db.profiles[idx] = record;
+  await writeDb(db);
+  return record;
+}
+
 // ──── File Paths ────
 export function getUploadPath(filename: string): string {
   return path.join(UPLOADS_DIR, filename);
@@ -231,6 +271,30 @@ export function getProjectUploadPath(
 export async function ensureProjectStorage(projectId: string): Promise<void> {
   await fs.mkdir(getProjectStorageDir(projectId), { recursive: true });
   await fs.mkdir(getProjectUploadsDir(projectId), { recursive: true });
+}
+
+/**
+ * Resolve a stored upload across known locations. Newer uploads land in the
+ * per-project uploads dir; older ones used the global uploads dir. Returns the
+ * first existing absolute path, or null if the file is gone.
+ */
+export async function resolveStoredFilePath(
+  projectId: string,
+  filename: string
+): Promise<string | null> {
+  const candidates = [
+    getProjectUploadPath(projectId, filename),
+    getUploadPath(filename),
+  ];
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
 }
 
 export function getFilesDir(): string {

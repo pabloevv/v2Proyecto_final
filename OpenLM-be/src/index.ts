@@ -21,6 +21,7 @@ import { healthRouter } from "./routes/health";
 import { projectsRouter } from "./routes/projects";
 import { documentsRouter } from "./routes/documents";
 import { askRouter } from "./routes/ask";
+import { profileRouter } from "./routes/profile";
 import { initStorage } from "./services/storage";
 
 const app = express();
@@ -45,6 +46,7 @@ app.use("/health", healthRouter);
 app.use("/api/projects", projectsRouter);
 app.use("/api/projects", documentsRouter);
 app.use("/api/projects", askRouter);
+app.use("/api/profile", profileRouter);
 
 // Global error handler
 app.use(

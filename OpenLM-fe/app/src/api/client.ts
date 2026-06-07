@@ -31,6 +31,28 @@ export async function checkHealth(): Promise<{ status: string }> {
   return request('/health');
 }
 
+/* Profile */
+export interface BackendProfile {
+  email: string;
+  name: string;
+  updatedAt: string;
+}
+
+export async function getProfile(email: string): Promise<BackendProfile | null> {
+  try {
+    return await request<BackendProfile>(`/api/profile?email=${encodeURIComponent(email)}`);
+  } catch {
+    return null; // 404 = no stored profile yet
+  }
+}
+
+export async function updateProfile(email: string, name: string): Promise<BackendProfile> {
+  return request<BackendProfile>('/api/profile', {
+    method: 'PUT',
+    body: JSON.stringify({ email, name }),
+  });
+}
+
 /* Projects */
 export async function listProjects(): Promise<BackendProject[]> {
   return request<BackendProject[]>('/api/projects');
@@ -106,6 +128,27 @@ export async function deleteDocument(projectId: string, documentId: string): Pro
   await request<{ status: string }>(`/api/projects/${projectId}/documents/${documentId}`, {
     method: 'DELETE',
   });
+}
+
+export async function renameDocument(
+  projectId: string,
+  documentId: string,
+  name: string,
+): Promise<BackendDocument> {
+  return request<BackendDocument>(`/api/projects/${projectId}/documents/${documentId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** Direct URL to the stored original file. Append `#page=N` for PDFs to jump. */
+export function documentFileUrl(
+  projectId: string,
+  documentId: string,
+  page?: number,
+): string {
+  const base = `${BASE_URL}/api/projects/${projectId}/documents/${documentId}/file`;
+  return page && page > 0 ? `${base}#page=${page}` : base;
 }
 
 export async function importUrlDocument(

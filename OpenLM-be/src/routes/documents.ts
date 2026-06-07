@@ -15,6 +15,7 @@ import {
   deleteChunksByDocument,
   getProjectUploadPath,
   getProjectUploadsDir,
+  resolveStoredFilePath,
   DocumentRecord,
 } from "../services/storage";
 import { chunkDocument } from "../services/chunker";
@@ -372,6 +373,86 @@ documentsRouter.post(
         message:
           error instanceof Error ? error.message : "Failed to upload document",
       });
+    }
+  }
+);
+
+// PUT /api/projects/:projectId/documents/:documentId — rename a document
+documentsRouter.put(
+  "/:projectId/documents/:documentId",
+  async (req: Request, res: Response) => {
+    try {
+      const projectId = getParam(req, "projectId");
+      const documentId = getParam(req, "documentId");
+      const { name } = req.body as { name?: string };
+
+      if (!name || typeof name !== "string" || name.trim().length === 0) {
+        res
+          .status(400)
+          .json({ status: "error", message: "Document name cannot be empty" });
+        return;
+      }
+
+      const doc = await getDocumentById(documentId);
+      if (!doc || doc.projectId !== projectId) {
+        res
+          .status(404)
+          .json({ status: "error", message: "Document not found" });
+        return;
+      }
+
+      const updated = await updateDocument(documentId, { name: name.trim() });
+      res.json(updated);
+    } catch (error) {
+      console.error("Error renaming document:", error);
+      res
+        .status(500)
+        .json({ status: "error", message: "Failed to rename document" });
+    }
+  }
+);
+
+// GET /api/projects/:projectId/documents/:documentId/file — serve the original
+// stored file so the UI can open it (e.g. PDF at #page=N) without re-uploading.
+documentsRouter.get(
+  "/:projectId/documents/:documentId/file",
+  async (req: Request, res: Response) => {
+    try {
+      const projectId = getParam(req, "projectId");
+      const documentId = getParam(req, "documentId");
+
+      const doc = await getDocumentById(documentId);
+      if (!doc || doc.projectId !== projectId || !doc.storedFilename) {
+        res
+          .status(404)
+          .json({ status: "error", message: "File not available" });
+        return;
+      }
+
+      const absPath = await resolveStoredFilePath(projectId, doc.storedFilename);
+      if (!absPath) {
+        res
+          .status(404)
+          .json({ status: "error", message: "Stored file not found on disk" });
+        return;
+      }
+      if (doc.mimeType) res.type(doc.mimeType);
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename*=UTF-8''${encodeURIComponent(doc.name)}`
+      );
+      res.sendFile(absPath, (err) => {
+        if (err && !res.headersSent) {
+          res.status(404).json({ status: "error", message: "File not found" });
+        }
+      });
+    } catch (error) {
+      console.error("Error serving document file:", error);
+      if (!res.headersSent) {
+        res
+          .status(500)
+          .json({ status: "error", message: "Failed to serve file" });
+      }
     }
   }
 );

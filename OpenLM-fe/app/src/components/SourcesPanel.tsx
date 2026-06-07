@@ -197,7 +197,7 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
           </div>
         )}
         {documents.map((doc) => (
-          <SourceRow key={doc.id} doc={doc} onRemove={onRemove} />
+          <SourceRow key={doc.id} doc={doc} projectId={projectId} onRemove={onRemove} onRenamed={onChange} />
         ))}
         {uploading.map((u) => (
           <UploadRow key={u.id} entry={u} />
@@ -207,11 +207,21 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
   );
 }
 
-function SourceRow({ doc, onRemove }: { doc: BackendDocument; onRemove: (id: string) => void }) {
+function SourceRow({
+  doc, projectId, onRemove, onRenamed,
+}: {
+  doc: BackendDocument;
+  projectId: string;
+  onRemove: (id: string) => void;
+  onRenamed: () => void;
+}) {
   const { t, mode, accent } = useTheme();
   const tone = Theme[mode];
   void tone;
   const [hover, setHover] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(doc.name);
+  const cancelRef = useRef(false);
   const badge = doc.status === 'processed' ? 'Ready'
     : doc.status === 'error' ? 'Failed'
     : 'Processing';
@@ -219,6 +229,22 @@ function SourceRow({ doc, onRemove }: { doc: BackendDocument; onRemove: (id: str
     : doc.status === 'error' ? '#DC2626'
     : '#F59E0B';
   const descriptor = getDocumentDescriptor(doc);
+
+  const beginEdit = () => { setDraft(doc.name); cancelRef.current = false; setEditing(true); };
+  const commit = async () => {
+    if (!editing) return;
+    setEditing(false);
+    if (cancelRef.current) return;
+    const next = draft.trim();
+    if (next.length === 0 || next === doc.name) return;
+    try {
+      await api.renameDocument(projectId, doc.id, next);
+      onRenamed();
+    } catch (err) {
+      window.alert(`Rename failed: ${(err as Error).message}`);
+    }
+  };
+
   return (
     <div
       onMouseEnter={() => setHover(true)}
@@ -238,11 +264,37 @@ function SourceRow({ doc, onRemove }: { doc: BackendDocument; onRemove: (id: str
         <Icon name="file-text" size={14} color={accent.hue} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{
-          fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
-          color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          marginBottom: 2,
-        }}>{doc.name}</div>
+        {editing ? (
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+              else if (e.key === 'Escape') { cancelRef.current = true; e.currentTarget.blur(); }
+            }}
+            onFocus={(e) => e.currentTarget.select()}
+            maxLength={160}
+            style={{
+              width: '100%', boxSizing: 'border-box',
+              fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
+              color: t.text, background: t.surface,
+              border: `1px solid ${accent.hue}`, borderRadius: 5,
+              padding: '2px 5px', marginBottom: 2, outline: 'none',
+            }}
+          />
+        ) : (
+          <div
+            onClick={beginEdit}
+            title="Click to rename source"
+            style={{
+              fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
+              color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              marginBottom: 2, cursor: 'text',
+            }}
+          >{doc.name}</div>
+        )}
         <div style={{
           fontSize: 10, color: t.text3,
           fontFamily: 'Geist, system-ui, sans-serif',
@@ -255,19 +307,33 @@ function SourceRow({ doc, onRemove }: { doc: BackendDocument; onRemove: (id: str
           <span style={{ color: badgeColor, fontWeight: 600 }}>{badge}</span>
         </div>
       </div>
-      {hover && (
-        <button
-          onClick={() => onRemove(doc.id)}
-          title="Remove from notebook"
-          style={{
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            padding: 4, color: t.text3,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            borderRadius: 4,
-          }}
-        >
-          <Icon name="trash" size={13} />
-        </button>
+      {hover && !editing && (
+        <>
+          <button
+            onClick={beginEdit}
+            title="Rename source"
+            style={{
+              background: 'transparent', border: 'none', cursor: 'pointer',
+              padding: 4, color: t.text3,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 4,
+            }}
+          >
+            <Icon name="settings" size={13} />
+          </button>
+          <button
+            onClick={() => onRemove(doc.id)}
+            title="Remove from notebook"
+            style={{
+              background: 'transparent', border: 'none', cursor: 'pointer',
+              padding: 4, color: t.text3,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              borderRadius: 4,
+            }}
+          >
+            <Icon name="trash" size={13} />
+          </button>
+        </>
       )}
     </div>
   );
