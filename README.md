@@ -277,7 +277,7 @@ El backend y el frontend corren como **dos procesos**.
 cd OpenLM-be
 npm install
 # crea .env (ver Configuración) — como mínimo define NVIDIA_API_KEY
-npm run dev          # tsx watch → http://localhost:4000
+npm start         # tsx watch → http://localhost:4000
 ```
 
 Comprobación de salud: <http://localhost:4000/health>
