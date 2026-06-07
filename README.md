@@ -1,191 +1,286 @@
-# OpenLM — Enterprise Notebook Portal
+# OpenLM — Portal Empresarial de Notebooks
 
-OpenLM is a local-first, **document-grounded** question-answering portal. Teams create
-**notebooks** for a business area, upload their files, and ask questions that are answered
-**only** from those files — every answer cites the exact page and passage it came from.
+OpenLM es un portal de preguntas y respuestas **fundamentado en documentos** (document-grounded) y
+local-first. Los equipos crean **notebooks** por área de negocio, suben sus archivos y hacen
+preguntas que se responden **únicamente** con esos archivos — cada respuesta cita la página y el
+pasaje exacto del que proviene.
 
-> Core rule: **No evidence in the documents, no answer.**
+> Regla principal: **Sin evidencia en los documentos, no hay respuesta.**
 >
-> OpenLM is not a general chatbot. If the uploaded files don't contain enough relevant
-> information, the backend blocks the request *before* calling the AI and returns a controlled
-> refusal instead of using general knowledge.
+> OpenLM no es un chatbot general. Si los archivos subidos no contienen información relevante
+> suficiente, el backend bloquea la petición *antes* de llamar a la IA y devuelve un rechazo
+> controlado en lugar de usar conocimiento general.
 
-![Sign in](docs/images/login.jpg)
-
----
-
-## Table of contents
-
-- [What you get](#what-you-get)
-- [The interface, section by section](#the-interface-section-by-section)
-- [How it works](#how-it-works)
-- [Tech stack](#tech-stack)
-- [Project structure](#project-structure)
-- [Getting started](#getting-started)
-- [Configuration](#configuration)
-- [API reference](#api-reference)
-- [Limitations & roadmap](#limitations--roadmap)
+![Inicio de sesión](OpenLM-fe/screenshots/login.png)
 
 ---
 
-## What you get
+## Índice
 
-- **Notebooks** — isolated knowledge workspaces, one per project/department.
-- **Multi-format ingestion** — PDF, DOCX, XLSX/XLS/CSV, Markdown, TXT, images (OCR), and web URLs.
-- **Grounded answers with citations** — responses cite the source document, page, and the exact
-  passage; click a citation to read it or open the PDF at that page.
-- **Relevance gate** — keyword retrieval scores each chunk; weak/unrelated questions are blocked
-  in the backend before any AI call.
-- **Fast** — local TF-IDF retrieval + a small, fast model (NVIDIA NIM `llama-3.1-8b-instruct`).
-- **Persistent profile** — change your display name; it's stored server-side, not just locally.
-- **Local-first** — all runtime data lives under `OpenLM-be/storage/`. No database server.
+- [Qué ofrece](#qué-ofrece)
+- [La interfaz, sección por sección](#la-interfaz-sección-por-sección)
+- [Cómo funciona](#cómo-funciona)
+- [Flujo de trabajo con Git (trabajo en equipo)](#flujo-de-trabajo-con-git-trabajo-en-equipo)
+- [Stack tecnológico](#stack-tecnológico)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Puesta en marcha](#puesta-en-marcha)
+- [Configuración](#configuración)
+- [Referencia de la API](#referencia-de-la-api)
+- [Limitaciones y hoja de ruta](#limitaciones-y-hoja-de-ruta)
 
 ---
 
-## The interface, section by section
+## Qué ofrece
 
-The left sidebar is the primary navigation. Every item is its own page.
+- **Notebooks** — espacios de conocimiento aislados, uno por proyecto/departamento.
+- **Ingesta multiformato** — PDF, DOCX, XLSX/XLS/CSV, Markdown, TXT, imágenes (OCR) y URLs web.
+- **Respuestas fundamentadas con citas** — cada respuesta cita el documento, la página y el pasaje
+  exacto; haz clic en una cita para leerla o abrir el PDF en esa página.
+- **Compuerta de relevancia (relevance gate)** — se puntúa cada fragmento; las preguntas débiles o
+  no relacionadas se bloquean en el backend antes de cualquier llamada a la IA.
+- **Rápido** — recuperación TF-IDF local + un modelo pequeño y veloz (NVIDIA NIM `llama-3.1-8b-instruct`).
+- **Perfil persistente** — cambia tu nombre visible; se guarda en el servidor, no solo en local.
+- **Local-first** — todos los datos viven en `OpenLM-be/storage/`. Sin servidor de base de datos.
 
-### Dashboard
+---
 
-![Dashboard](docs/images/dashboard.jpg)
+## La interfaz, sección por sección
 
-Landing page after sign-in. Greets you, summarizes how many notebooks and documents you have, and
-shows every notebook as a card with its status (`Empty` / `Processing` / `Ready` / `Failed`).
-Search, create a **New notebook**, or click a card to open it.
+La barra lateral izquierda es la navegación principal. Cada elemento es su propia página.
 
-| Sidebar item | Page | What it does |
+### Dashboard (Panel)
+
+![Dashboard](OpenLM-fe/screenshots/dashboard.png)
+
+Página de aterrizaje tras iniciar sesión. Te saluda, resume cuántos notebooks y documentos tienes,
+y muestra cada notebook como una tarjeta con su estado (`Empty` / `Processing` / `Ready` / `Failed`).
+Busca, crea un **New notebook** o haz clic en una tarjeta para abrirla.
+
+| Elemento del menú | Ruta | Qué hace |
 |---|---|---|
-| **Dashboard** | `/dashboard` | Overview + notebook cards + create/search. |
-| **All notebooks** | `/notebooks` | Every notebook in a searchable grid. |
-| **Recent questions** | `/recent` | All questions you've asked across notebooks (newest first); click one to jump back to its notebook. |
-| **Files** | `/files` | Every document across all notebooks; open the file or jump to its notebook. |
-| **Teams** | `/teams` | Workspace stats + your member card (owner). |
-| **Account** (user card / ⚙) | `/settings` | Edit your display name (persisted to the backend). |
+| **Dashboard** | `/dashboard` | Resumen + tarjetas de notebooks + crear/buscar. |
+| **All notebooks** | `/notebooks` | Todos los notebooks en una cuadrícula con buscador. |
+| **Recent questions** | `/recent` | Todas las preguntas que hiciste en todos los notebooks (más recientes primero); clic para volver a su notebook. |
+| **Files** | `/files` | Todos los documentos de todos los notebooks; abrir el archivo o ir a su notebook. |
+| **Teams** | `/teams` | Estadísticas del workspace + tu tarjeta de miembro (owner). |
+| **Account** (tarjeta de usuario / ⚙) | `/settings` | Edita tu nombre visible (persistido en el backend). |
 
-### Workspace (a single notebook)
+### Workspace (un notebook)
 
-![Notebook workspace](docs/images/workspace.jpg)
+![Workspace del notebook](OpenLM-fe/screenshots/workspace.png)
 
-Opening a notebook splits into two panels:
+Al abrir un notebook la vista se divide en dos paneles:
 
-- **Sources** (left) — drag-and-drop or click to upload files, or **Import URL**. Each source shows
-  its page/section count, chunk count, and processing status. Hover a source to **rename** (✎) or
-  **remove** (🗑) it. The notebook title in the header is **click-to-rename** too.
-- **Chat** (right) — ask grounded questions. While answering it shows a step indicator
-  (searching → finding sections → checking evidence → drafting) and streams the answer in.
+- **Sources** (izquierda) — arrastra y suelta o haz clic para subir archivos, o usa **Import URL**.
+  Cada fuente muestra su número de páginas/secciones, número de fragmentos y estado de
+  procesamiento. Pasa el cursor sobre una fuente para **renombrarla** (✎) o **eliminarla** (🗑).
+  El título del notebook en la cabecera también se edita haciendo clic.
+- **Chat** (derecha) — haz preguntas fundamentadas. Mientras responde muestra un indicador de pasos
+  (buscando → encontrando secciones → comprobando evidencia → redactando) y transmite la respuesta.
 
-### Asking & citations
+### Preguntas y citas
 
-![Asking a question](docs/images/answer.jpg)
+En la captura anterior se ve una respuesta fundamentada con el sistema de citas:
 
-When an answer arrives:
+- Los marcadores `[Fuente N - Página X]` dentro del texto están **coloreados y son clicables**.
+- Debajo de la respuesta, cada fuente es un **chip** de color (`① Documento · Página 8`). Al hacer
+  clic en un chip (o en un marcador) se abre un popover con el **pasaje exacto** que usó la IA.
+- Si la fuente es un PDF, un botón **Open Page N** abre el archivo en esa página.
+- Los pasajes citados se **guardan en caché en el cliente para las últimas 3 preguntas**, así que
+  revisar una cita cuesta **cero** llamadas extra a la IA.
 
-- Inline `[Source N - Page X]` markers in the text are **colored and clickable**.
-- Below the answer, each source is a colored **chip** (`① Document · Page 8`). Click a chip (or an
-  inline marker) to open a popover showing the **exact passage** the AI used.
-- If the source is a PDF, an **Open Page N** button opens the file at that page.
-- The referenced passages are **cached client-side for the last 3 questions**, so reviewing a
-  citation costs **zero** extra AI calls.
+Si no se encuentra nada relevante, la respuesta se marca como **No grounded answer** en lugar de
+inventar.
 
-If nothing relevant is found, the answer is marked **No grounded answer** instead of guessing.
+### All notebooks
+
+![Todos los notebooks](OpenLM-fe/screenshots/notebooks.png)
 
 ---
 
-## How it works
+## Cómo funciona
 
-### Uploading a document
+### Al subir un documento
 
-1. The file is received (`multipart/form-data`), validated by extension/MIME, and stored under the
-   project's uploads directory. Filenames are decoded to UTF-8 (so accents like `título` survive).
-2. Text is extracted per type: **PDF** via `pdfjs-dist`, **DOCX** via `mammoth`, **XLSX/CSV** via
-   `xlsx`, **Markdown/TXT** directly, **images** via `tesseract.js` (OCR), **URLs** via `cheerio`.
-3. The text is normalized and split into **chunks** with page/section metadata.
-4. Chunks are stored in `storage/db.json`; the document is marked `processed`.
+1. El archivo se recibe (`multipart/form-data`), se valida por extensión/MIME y se guarda en el
+   directorio de uploads del proyecto. Los nombres se decodifican a UTF-8 (para que los acentos
+   como `título` se conserven).
+2. Se extrae el texto según el tipo: **PDF** con `pdfjs-dist`, **DOCX** con `mammoth`, **XLSX/CSV**
+   con `xlsx`, **Markdown/TXT** directo, **imágenes** con `tesseract.js` (OCR) y **URLs** con `cheerio`.
+3. El texto se normaliza y se divide en **fragmentos (chunks)** con metadatos de página/sección.
+4. Los fragmentos se guardan en `storage/db.json`; el documento se marca `processed`.
 
-### Answering a question
+### Al hacer una pregunta
 
 ```text
-User question
+Pregunta del usuario
       ↓
-Load this project's chunks
+Cargar los fragmentos de este proyecto
       ↓
-Score chunks (TF-IDF + phrase/coverage boosts)   ← local, no AI
+Puntuar fragmentos (TF-IDF + bonus por frase/cobertura)   ← local, sin IA
       ↓
-Enough chunks above MIN_RELEVANCE_SCORE? ──No──→ Return "blocked" (no AI call)
+¿Suficientes fragmentos sobre MIN_RELEVANCE_SCORE? ──No──→ Devuelve "blocked" (sin llamar a la IA)
       │
-     Yes
+     Sí
       ↓
-Build limited context from the top chunks
+Construir contexto limitado con los mejores fragmentos
       ↓
-Call the AI provider (answer ONLY from context)
+Llamar al proveedor de IA (responder SOLO con el contexto)
       ↓
-Return answer + sources (document, page, score, exact passage)
+Devolver respuesta + fuentes (documento, página, score, pasaje exacto)
 ```
 
-The relevance gate is the **primary** protection — the system prompt is only a second layer. This
-is what stops prompt injection, general-knowledge leakage, and "answer the obvious question anyway"
-behavior.
+La compuerta de relevancia es la protección **principal** — el prompt del sistema es solo una
+segunda capa. Esto es lo que detiene la inyección de prompts, las fugas de conocimiento general y el
+comportamiento de "responder la pregunta obvia de todos modos".
 
 ---
 
-## Tech stack
+## Flujo de trabajo con Git (trabajo en equipo)
 
-| Layer | Technology |
+Para que varias personas trabajen sin pisarse, el repositorio usa un modelo de ramas sencillo
+basado en **main + develop + ramas de trabajo cortas**, integradas mediante Pull Requests.
+
+### Modelo de ramas
+
+| Rama | Propósito | Reglas |
+|---|---|---|
+| `main` | Código **estable / producción**. | Protegida. **Nunca** se hace commit directo. Solo se actualiza con PR desde `develop` (o `hotfix`). |
+| `develop` | Rama de **integración**. Base de todas las features. | No hacer commit directo; entra trabajo solo por PR. |
+| `feature/<desc>` | Nueva funcionalidad. | Sale de `develop`, vuelve a `develop`. Corta y enfocada. |
+| `fix/<desc>` | Corrección de bug. | Sale de `develop`, vuelve a `develop`. |
+| `docs/<desc>` | Documentación. | Sale de `develop`. |
+| `refactor/<desc>` | Refactor sin cambio de comportamiento. | Sale de `develop`. |
+| `hotfix/<desc>` | Arreglo **urgente** en producción. | Sale de `main`, se mergea a `main` **y** a `develop`. |
+
+> Nombra las ramas en `kebab-case` y descriptivas: `feature/citas-pdf`, `fix/acentos-upload`,
+> `docs/readme-espanol`.
+
+### Flujo paso a paso
+
+```bash
+# 1. Parte siempre de develop actualizado
+git checkout develop
+git pull origin develop
+
+# 2. Crea tu rama de trabajo
+git checkout -b feature/mi-funcionalidad
+
+# 3. Trabaja y haz commits pequeños y frecuentes
+git add .
+git commit -m "feat: agrega panel de fuentes con renombrado"
+
+# 4. Sube tu rama
+git push -u origin feature/mi-funcionalidad
+
+# 5. Abre un Pull Request hacia develop en GitHub
+#    -> al menos 1 revisor, resolver comentarios, CI en verde
+
+# 6. Tras aprobar y mergear, borra la rama
+git branch -d feature/mi-funcionalidad
+git push origin --delete feature/mi-funcionalidad
+```
+
+Cuando `develop` está estable y se quiere publicar, se abre un PR de `develop` → `main`.
+
+### Convención de mensajes de commit
+
+Usamos [Conventional Commits](https://www.conventionalcommits.org/) para un historial legible:
+
+```text
+feat:     nueva funcionalidad
+fix:      corrección de bug
+docs:     documentación
+refactor: refactor sin cambio de comportamiento
+style:    formato (sin lógica)
+test:     pruebas
+chore:    tareas varias (deps, config)
+```
+
+Ejemplo: `fix: decodifica nombres de archivo a UTF-8 para conservar acentos`.
+
+### Reglas del equipo
+
+1. **No** hacer commit/push directo a `main` ni `develop`.
+2. Una rama por tarea; PRs **pequeños** y revisables.
+3. Mínimo **1 revisor** por PR antes de mergear.
+4. Mantén tu rama al día: `git pull origin develop` y resuelve conflictos **en local**.
+5. **Nunca** subas secretos. El `.env` está en `.gitignore` — mantenlo así.
+6. Antes de abrir el PR, verifica que compila: `npm run build` en backend y frontend.
+
+### Diagrama
+
+```text
+feature/*  fix/*  docs/*
+       \     |     /
+        \    |    /     (Pull Request + review)
+         ▼   ▼   ▼
+          develop  ───────(PR cuando es estable)──────▶  main
+             ▲                                             │
+             └──────────── hotfix/* ───────────────────────┘
+                        (urgente: main → develop)
+```
+
+---
+
+## Stack tecnológico
+
+| Capa | Tecnología |
 |---|---|
 | Backend | Node.js, Express, TypeScript, `tsx` |
 | Frontend | React, TypeScript, Vite, React Router |
-| Extraction | `pdfjs-dist`, `mammoth`, `xlsx`, `cheerio`, `tesseract.js` (OCR) |
-| Retrieval | In-memory TF-IDF keyword scoring (no vector DB) |
-| AI provider | NVIDIA NIM (OpenAI-compatible), default `meta/llama-3.1-8b-instruct` |
-| Persistence | Local JSON (`storage/db.json`) + original files on disk |
+| Extracción | `pdfjs-dist`, `mammoth`, `xlsx`, `cheerio`, `tesseract.js` (OCR) |
+| Recuperación | Puntuación TF-IDF por palabras clave en memoria (sin base vectorial) |
+| Proveedor IA | NVIDIA NIM (compatible con OpenAI), por defecto `meta/llama-3.1-8b-instruct` |
+| Persistencia | JSON local (`storage/db.json`) + archivos originales en disco |
 
 ---
 
-## Project structure
+## Estructura del proyecto
 
 ```text
 .
-├── OpenLM-be/                 # Backend (Express API)
+├── OpenLM-be/                 # Backend (API Express)
 │   ├── src/
-│   │   ├── index.ts           # App bootstrap, CORS, route mounting
+│   │   ├── index.ts           # Arranque, CORS, montaje de rutas
 │   │   ├── routes/            # health, projects, documents, ask, profile
 │   │   └── services/          # storage, document-extractor, chunker,
 │   │       │                  #   retriever, ask-service, ai-provider
 │   │       └── ...
-│   ├── scripts/               # one-off maintenance scripts
-│   ├── storage/               # runtime data (db.json, uploaded files)
-│   └── .env                   # local config (NOT committed)
+│   ├── scripts/               # scripts de mantenimiento puntuales
+│   ├── storage/               # datos en ejecución (db.json, archivos) — git-ignored
+│   └── .env                   # configuración local (NO se commitea)
 │
-├── OpenLM-fe/app/             # Frontend (React + Vite)
-│   └── src/
-│       ├── pages/             # Login, Dashboard, AllNotebooks, Recent,
-│       │                      #   Files, Teams, Account, Workspace
-│       ├── components/        # PortalShell, SourcesPanel, ChatPanel, ...
-│       ├── api/client.ts      # typed backend client
-│       ├── data/              # localStorage helpers + aggregations
-│       └── ui/ theme/ context/
+├── OpenLM-fe/
+│   ├── screenshots/           # capturas reales de la app (usadas en este README)
+│   └── app/                   # Frontend (React + Vite)
+│       └── src/
+│           ├── pages/         # Login, Dashboard, AllNotebooks, Recent,
+│           │                  #   Files, Teams, Account, Workspace
+│           ├── components/    # PortalShell, SourcesPanel, ChatPanel, ...
+│           ├── api/client.ts  # cliente tipado del backend
+│           ├── data/          # helpers de localStorage + agregaciones
+│           └── ui/ theme/ context/
 │
-├── docs/images/              # README screenshots
 └── README.md
 ```
 
 ---
 
-## Getting started
+## Puesta en marcha
 
-Backend and frontend run as **two processes**.
+El backend y el frontend corren como **dos procesos**.
 
 ### 1. Backend
 
 ```bash
 cd OpenLM-be
 npm install
-# create .env (see Configuration) — at minimum set NVIDIA_API_KEY
+# crea .env (ver Configuración) — como mínimo define NVIDIA_API_KEY
 npm run dev          # tsx watch → http://localhost:4000
 ```
 
-Health check: <http://localhost:4000/health>
+Comprobación de salud: <http://localhost:4000/health>
 
 ### 2. Frontend
 
@@ -195,142 +290,144 @@ npm install
 npm run dev          # Vite → http://localhost:5173
 ```
 
-Open <http://localhost:5173>, sign in (demo login — any work email), and create a notebook.
+Abre <http://localhost:5173>, inicia sesión (login de demo — cualquier correo de trabajo) y crea un
+notebook.
 
-> **Tip:** `npm run dev` uses `tsx watch`, which hot-reloads code changes. Changes to `.env` are
-> only read at startup, so restart the backend after editing it.
+> **Nota:** `npm run dev` usa `tsx watch`, que recarga los cambios de código en caliente. El `.env`
+> solo se lee al arrancar, así que reinicia el backend tras editarlo.
 
 ---
 
-## Configuration
+## Configuración
 
-Create `OpenLM-be/.env`:
+Crea `OpenLM-be/.env`:
 
 ```env
-# AI provider (NVIDIA NIM — OpenAI-compatible)
+# Proveedor de IA (NVIDIA NIM — compatible con OpenAI)
 NVIDIA_API_KEY=nvapi-xxxxxxxxxxxxxxxxxxxxxxxx
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 NVIDIA_MODEL=meta/llama-3.1-8b-instruct
 AI_PROVIDER=nvidia
 
-# Server
+# Servidor
 PORT=4000
 FRONTEND_URL=http://localhost:5173
 
-# Retrieval
+# Recuperación
 MIN_RELEVANCE_SCORE=0.35
 MAX_CONTEXT_CHUNKS=8
 MAX_CHUNK_SIZE=1200
 
-# Limits
+# Límites
 MAX_QUESTION_LENGTH=1000
 MAX_UPLOAD_SIZE_MB=20
 
-# OCR language for image files (Tesseract). e.g. eng, spa, eng+spa
-OCR_LANG=eng
+# Idioma OCR para imágenes (Tesseract). p. ej. eng, spa, eng+spa
+OCR_LANG=spa
 ```
 
-| Variable | Purpose |
+| Variable | Propósito |
 |---|---|
-| `NVIDIA_API_KEY` | Auth for the NVIDIA NIM API. **Keep it out of version control.** |
-| `NVIDIA_MODEL` | Model id. Smaller = faster (`llama-3.1-8b-instruct` ≈ sub-second; larger models are much slower). |
-| `MIN_RELEVANCE_SCORE` | Threshold a chunk must beat to count as evidence. Too low → the assistant answers unrelated questions. |
-| `MAX_CONTEXT_CHUNKS` | How many chunks are sent to the model. |
-| `MAX_CHUNK_SIZE` | Approx. characters per chunk. |
-| `MAX_QUESTION_LENGTH` | Caps question length (abuse / injection mitigation). |
-| `MAX_UPLOAD_SIZE_MB` | Max upload size. |
-| `OCR_LANG` | Tesseract language(s) for image OCR. |
+| `NVIDIA_API_KEY` | Autenticación de la API de NVIDIA NIM. **Mantenla fuera del control de versiones.** |
+| `NVIDIA_MODEL` | Id del modelo. Más pequeño = más rápido (`llama-3.1-8b-instruct` ≈ menos de 1 s; modelos grandes son mucho más lentos). |
+| `MIN_RELEVANCE_SCORE` | Umbral que un fragmento debe superar para contar como evidencia. Muy bajo → responde preguntas no relacionadas. |
+| `MAX_CONTEXT_CHUNKS` | Cuántos fragmentos se envían al modelo. |
+| `MAX_CHUNK_SIZE` | Caracteres aproximados por fragmento. |
+| `MAX_QUESTION_LENGTH` | Limita la longitud de la pregunta (mitiga abuso / inyección). |
+| `MAX_UPLOAD_SIZE_MB` | Tamaño máximo de subida. |
+| `OCR_LANG` | Idioma(s) de Tesseract para OCR de imágenes. |
 
-> ⚠️ **Security:** the `.env` holds a live API key. Make sure it is in `.gitignore` and never
-> commit or share it. Rotate the key if it leaks.
+> ⚠️ **Seguridad:** el `.env` contiene una clave de API real. Asegúrate de que esté en
+> `.gitignore` y nunca la subas ni la compartas. Rota la clave si se filtra.
 
 ---
 
-## API reference
+## Referencia de la API
 
 ```text
 GET    /health
 
 GET    /api/projects
-POST   /api/projects                                   # create
+POST   /api/projects                                   # crear
 GET    /api/projects/:projectId
-PUT    /api/projects/:projectId                        # rename
+PUT    /api/projects/:projectId                        # renombrar
 
 GET    /api/projects/:projectId/documents
-POST   /api/projects/:projectId/documents             # upload (multipart)
-POST   /api/projects/:projectId/documents/url         # import from URL
-PUT    /api/projects/:projectId/documents/:documentId # rename document
-GET    /api/projects/:projectId/documents/:documentId/file   # serve original (PDF #page=N)
+POST   /api/projects/:projectId/documents             # subir (multipart)
+POST   /api/projects/:projectId/documents/url         # importar desde URL
+PUT    /api/projects/:projectId/documents/:documentId # renombrar documento
+GET    /api/projects/:projectId/documents/:documentId/file   # servir original (PDF #page=N)
 DELETE /api/projects/:projectId/documents/:documentId
 
 POST   /api/projects/:projectId/ask
 
-GET    /api/profile?email=...                          # read display name
+GET    /api/profile?email=...                          # leer nombre visible
 PUT    /api/profile                                    # { email, name } upsert
 ```
 
 ### `POST /api/projects/:projectId/ask`
 
-Request:
+Petición:
 
 ```json
-{ "question": "What does the document say about remote work?" }
+{ "question": "¿Qué dice el documento sobre el trabajo remoto?" }
 ```
 
-Answered response:
+Respuesta con respuesta (`answered`):
 
 ```json
 {
   "status": "answered",
-  "answer": "Under the Remote Work Policy effective January 1, 2026, ... [Source 1 - Page 8]",
+  "answer": "Según la Política de Trabajo Remoto vigente desde el 1 de enero de 2026... [Fuente 1 - Página 8]",
   "sources": [
     {
       "documentId": "a0c83ff6-…",
-      "documentName": "remote-work-policy-2026.pdf",
+      "documentName": "politica-trabajo-remoto-2026.pdf",
       "pageNumber": 8,
-      "locationLabel": "Page 8",
+      "locationLabel": "Página 8",
       "chunkId": "chunk-…",
       "score": 0.61,
-      "content": "Employees are eligible for up to three remote days…"
+      "content": "Los empleados pueden optar a hasta tres días remotos…"
     }
   ]
 }
 ```
 
-Blocked response:
+Respuesta bloqueada (`blocked`):
 
 ```json
 {
   "status": "blocked",
-  "answer": "I could not find enough relevant information in the uploaded documents to answer your question.",
+  "answer": "No pude encontrar información relevante suficiente en los documentos subidos para responder tu pregunta.",
   "sources": []
 }
 ```
 
-Status values: `answered` (grounded), `blocked` (no evidence), `error` (extraction/provider/storage failure).
+Valores de estado: `answered` (fundamentada), `blocked` (sin evidencia), `error` (fallo de
+extracción/proveedor/almacenamiento).
 
 ---
 
-## Limitations & roadmap
+## Limitaciones y hoja de ruta
 
-**Current limitations**
+**Limitaciones actuales**
 
-- Local JSON storage; no relational/vector database.
-- Keyword (TF-IDF) retrieval — can miss answers worded very differently from the source.
-- Scanned/image-only PDFs depend on OCR quality.
-- Page references are page-level (the exact passage is shown in the citation popover).
-- Login is a local demo; profiles are stored by email without real authentication.
+- Almacenamiento JSON local; sin base de datos relacional/vectorial.
+- Recuperación por palabras clave (TF-IDF) — puede fallar con preguntas redactadas muy distinto a la fuente.
+- Los PDF escaneados/solo imagen dependen de la calidad del OCR.
+- Las referencias son a nivel de **página** (el pasaje exacto se muestra en el popover de la cita).
+- El login es una demo local; los perfiles se guardan por correo sin autenticación real.
 
-**Roadmap**
+**Hoja de ruta**
 
-- Semantic search with local embeddings + a vector index.
-- Embedded PDF viewer with paragraph-level highlight (currently page-level jump).
-- Real multi-user auth, roles, and team invites.
-- Conversation history sync to the backend.
-- Exportable Q&A reports and a retrieval debug panel.
+- Búsqueda semántica con embeddings locales + índice vectorial.
+- Visor de PDF embebido con resaltado a nivel de párrafo (hoy el salto es a nivel de página).
+- Autenticación multiusuario real, roles e invitaciones de equipo.
+- Sincronización del historial de conversación con el backend.
+- Reportes de preguntas/respuestas exportables y panel de depuración de recuperación.
 
 ---
 
-## License
+## Licencia
 
-Internal project — see repository owner for usage terms.
+Proyecto interno — consulta al propietario del repositorio para los términos de uso.
