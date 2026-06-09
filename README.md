@@ -1,3 +1,7 @@
+> Idioma: [Versión en español](#version-en-espanol)
+
+<a id="version-en-espanol"></a>
+
 # OpenLM — Portal Empresarial de Notebooks
 
 OpenLM es un portal de preguntas y respuestas **fundamentado en documentos** (document-grounded) y
