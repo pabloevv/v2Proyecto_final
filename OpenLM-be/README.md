@@ -2,7 +2,8 @@
 
 API en Express + TypeScript para el portal de notebooks OpenLM. Gestiona la ingesta de documentos,
 la recuperación local, la compuerta de relevancia y las llamadas a la IA. Consulta el
-[README raíz](../README.md) para la visión completa.
+[README raíz](../README.md) para la visión completa y [IA y reglas](IA_Y_REGLAS.md) para la lógica
+del asistente.
 
 ## Ejecutar
 
@@ -49,5 +50,7 @@ scripts/                    scripts de mantenimiento puntuales
 - **Compuerta de relevancia**: el proveedor de IA *no* se llama salvo que los fragmentos superen
   `MIN_RELEVANCE_SCORE`. Es la protección principal contra respuestas fuera de tema e inyección de
   prompts — el prompt del sistema es solo una segunda capa.
+- **Reglas de IA**: la documentación detallada está en [IA y reglas](IA_Y_REGLAS.md), con versión
+  en inglés en [AI and rules](AI_AND_RULES.md).
 - Las **subidas** se guardan por proyecto en `storage/projects/<id>/uploads/`; la ruta de archivo
   también resuelve la ubicación global heredada `storage/uploads/`.
