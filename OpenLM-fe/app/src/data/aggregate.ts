@@ -4,6 +4,7 @@
 import * as api from '../api/client.ts';
 import { readChat } from './notebookMeta.ts';
 import type { BackendDocument, BackendProject, UiStatus } from '../types/index.ts';
+import type { Translations } from '../i18n/translations.ts';
 
 export interface NotebookRow {
   project: BackendProject;
@@ -68,17 +69,17 @@ export async function loadRecentQuestions(limit = 60): Promise<RecentQuestion[]>
   return out.slice(0, limit);
 }
 
-export function formatRelative(value: string | number): string {
+export function formatRelative(value: string | number, T: Translations): string {
   try {
     const d = new Date(value);
     const diff = Date.now() - d.getTime();
     const min = Math.round(diff / 60000);
-    if (min < 1) return 'Just now';
-    if (min < 60) return `${min}m ago`;
+    if (min < 1) return T.relativeTime.justNow;
+    if (min < 60) return T.relativeTime.minutesAgo(min);
     const hr = Math.round(min / 60);
-    if (hr < 24) return `${hr}h ago`;
+    if (hr < 24) return T.relativeTime.hoursAgo(hr);
     const day = Math.round(hr / 24);
-    if (day < 7) return `${day}d ago`;
+    if (day < 7) return T.relativeTime.daysAgo(day);
     return d.toLocaleDateString();
   } catch {
     return String(value);

@@ -2,6 +2,7 @@ import type { AccentColors, IconName, UiStatus } from '../types/index.ts';
 import { Theme, type ThemeMode } from '../theme/tokens.ts';
 import { Icon } from './Icon.tsx';
 import { StatusPill } from './StatusPill.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 
 interface Props {
   title: string;
@@ -19,9 +20,10 @@ interface Props {
 
 export function NotebookCard({
   title, description, icon = 'folder', accent,
-  docCount = 0, updated = 'Updated today', status = 'Ready',
+  docCount = 0, updated, status = 'Ready',
   width = '100%', height = 220, elevated = false, mode = 'light',
 }: Props) {
+  const { T } = useLanguage();
   const t = Theme[mode];
   const isDark = mode === 'dark';
 
@@ -80,8 +82,8 @@ export function NotebookCard({
         fontSize: 12, color: t.text3, fontWeight: 500,
         position: 'relative',
       }}>
-        <span>{docCount} document{docCount === 1 ? '' : 's'}</span>
-        <span>{updated}</span>
+        <span>{T.notebookCard.docCount(docCount)}</span>
+        <span>{updated ?? T.notebookCard.updatedToday}</span>
       </div>
     </div>
   );

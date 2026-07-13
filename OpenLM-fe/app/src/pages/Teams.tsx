@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { PortalShell } from '../components/PortalShell.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { loadNotebooks } from '../data/aggregate.ts';
 
 export function TeamsPage() {
   const navigate = useNavigate();
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
   const [stats, setStats] = useState({ notebooks: 0, files: 0 });
 
@@ -29,25 +31,25 @@ export function TeamsPage() {
         <div style={{
           fontFamily: 'Geist, system-ui, sans-serif', fontSize: 28, fontWeight: 600,
           color: t.text, letterSpacing: '-0.02em', marginBottom: 6,
-        }}>Teams</div>
+        }}>{T.teams.title}</div>
         <div style={{ fontSize: 14, color: t.text2, marginBottom: 24 }}>
-          Your workspace and its members.
+          {T.teams.subtitle}
         </div>
 
         {/* Workspace stats */}
         <div style={{ display: 'flex', gap: 14, marginBottom: 28 }}>
-          <StatCard t={t} accentHue={accent.hue} icon="folder" label="Notebooks" value={stats.notebooks} />
-          <StatCard t={t} accentHue={accent.hue} icon="file-text" label="Files" value={stats.files} />
-          <StatCard t={t} accentHue={accent.hue} icon="users" label="Members" value={1} />
+          <StatCard t={t} accentHue={accent.hue} icon="folder" label={T.teams.notebooks} value={stats.notebooks} />
+          <StatCard t={t} accentHue={accent.hue} icon="file-text" label={T.teams.files} value={stats.files} />
+          <StatCard t={t} accentHue={accent.hue} icon="users" label={T.teams.members} value={1} />
         </div>
 
         {/* Members */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div style={{
             fontFamily: 'Geist, system-ui, sans-serif', fontSize: 15, fontWeight: 600, color: t.text,
-          }}>Members</div>
+          }}>{T.teams.members}</div>
           <button
-            onClick={() => window.alert('Inviting teammates needs a backend account system — not connected yet.')}
+            onClick={() => window.alert(T.teams.inviteAlert)}
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 6,
               padding: '8px 14px', borderRadius: 9,
@@ -57,7 +59,7 @@ export function TeamsPage() {
             }}
           >
             <Icon name="plus" size={14} color="#fff" stroke={2.2} />
-            Invite member
+            {T.teams.inviteMember}
           </button>
         </div>
 
@@ -75,14 +77,14 @@ export function TeamsPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{
                 fontFamily: 'Geist, system-ui, sans-serif', fontSize: 14, fontWeight: 600, color: t.text,
-              }}>{user?.name || 'Guest'}</div>
-              <div style={{ fontSize: 12, color: t.text3 }}>{user?.email || 'Not signed in'}</div>
+              }}>{user?.name || T.common.guest}</div>
+              <div style={{ fontSize: 12, color: t.text3 }}>{user?.email || T.common.notSignedIn}</div>
             </div>
             <span style={{
               padding: '4px 10px', borderRadius: 999,
               background: accent.soft, color: accent.hue,
               fontSize: 11, fontWeight: 600, fontFamily: 'Geist, system-ui, sans-serif',
-            }}>Owner</span>
+            }}>{T.teams.owner}</span>
           </div>
         </div>
 
@@ -91,8 +93,7 @@ export function TeamsPage() {
           background: t.muted, color: t.text3, fontSize: 12, lineHeight: 1.5,
           fontFamily: 'Geist, system-ui, sans-serif',
         }}>
-          Team accounts are local to this workspace. Multi-user invites and roles require a backend
-          auth system, which isn't connected yet.
+          {T.teams.footer}
         </div>
       </div>
     </PortalShell>

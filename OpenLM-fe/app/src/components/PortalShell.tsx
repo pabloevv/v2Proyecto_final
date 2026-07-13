@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { OpenLMWordmark } from '../ui/Logo.tsx';
 import type { IconName, SessionUser } from '../types/index.ts';
@@ -23,15 +24,16 @@ interface Props {
 
 export function PortalShell({ children, active, user, breadcrumb, onSignOut }: Props) {
   const { t, mode, accent, toggleMode } = useTheme();
+  const { T } = useLanguage();
   const navigate = useNavigate();
   const isDark = mode === 'dark';
 
   const items: NavSpec[] = [
-    { icon: 'home', label: 'Dashboard', id: 'dashboard', path: '/dashboard' },
-    { icon: 'folder', label: 'All notebooks', id: 'notebooks', path: '/notebooks' },
-    { icon: 'clock', label: 'Recent questions', id: 'recent', path: '/recent' },
-    { icon: 'file-text', label: 'Files', id: 'files', path: '/files' },
-    { icon: 'users', label: 'Teams', id: 'teams', path: '/teams' },
+    { icon: 'home', label: T.nav.dashboard, id: 'dashboard', path: '/dashboard' },
+    { icon: 'folder', label: T.nav.notebooks, id: 'notebooks', path: '/notebooks' },
+    { icon: 'clock', label: T.nav.recent, id: 'recent', path: '/recent' },
+    { icon: 'file-text', label: T.nav.files, id: 'files', path: '/files' },
+    { icon: 'users', label: T.nav.teams, id: 'teams', path: '/teams' },
   ];
 
   return (
@@ -81,7 +83,7 @@ export function PortalShell({ children, active, user, breadcrumb, onSignOut }: P
               padding: '0 8px', fontSize: 10, letterSpacing: '0.1em',
               textTransform: 'uppercase', color: t.text3, marginBottom: 8, fontWeight: 600,
             }}>
-              In this notebook
+              {T.nav.inThisNotebook}
             </div>
             {breadcrumb}
           </>
@@ -97,7 +99,7 @@ export function PortalShell({ children, active, user, breadcrumb, onSignOut }: P
           width: '100%', fontFamily: 'Geist, system-ui, sans-serif',
         }}>
           <Icon name={mode === 'dark' ? 'sun' : 'moon'} size={15} color={t.text2} />
-          {mode === 'dark' ? 'Light mode' : 'Dark mode'}
+          {mode === 'dark' ? T.nav.lightMode : T.nav.darkMode}
         </button>
 
         {onSignOut && (
@@ -109,13 +111,13 @@ export function PortalShell({ children, active, user, breadcrumb, onSignOut }: P
             width: '100%', fontFamily: 'Geist, system-ui, sans-serif',
           }}>
             <Icon name="lock" size={15} color={t.text2} />
-            Sign out
+            {T.nav.signOut}
           </button>
         )}
 
         <div
           onClick={() => navigate('/settings')}
-          title="Account settings"
+          title={T.nav.accountSettings}
           style={{
             padding: '10px 10px', display: 'flex', alignItems: 'center', gap: 10,
             borderTop: `1px solid ${t.border}`,
@@ -135,11 +137,11 @@ export function PortalShell({ children, active, user, breadcrumb, onSignOut }: P
             <div style={{
               fontSize: 12.5, fontWeight: 600, color: t.text,
               fontFamily: 'Geist, system-ui, sans-serif',
-            }}>{user?.name || 'Guest'}</div>
+            }}>{user?.name || T.common.guest}</div>
             <div style={{
               fontSize: 10.5, color: t.text3,
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            }}>{user?.email || 'sign in to continue'}</div>
+            }}>{user?.email || T.nav.signInPrompt}</div>
           </div>
           <Icon name="settings" size={14} color={t.text3} />
         </div>

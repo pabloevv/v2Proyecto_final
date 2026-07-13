@@ -1,10 +1,12 @@
 import { useCallback, useRef, useState } from 'react';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { Theme } from '../theme/tokens.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { MiniSpinner } from '../ui/Spinner.tsx';
 import * as api from '../api/client.ts';
 import type { BackendDocument, BackendDocumentKind, UploadEntry } from '../types/index.ts';
+import type { Translations } from '../i18n/translations.ts';
 
 const STAGES = ['Uploading', 'Extracting', 'Chunking', 'Indexing'] as const;
 const ACCEPT_ATTR = '.pdf,.md,.markdown,.mdx,.txt,.docx,.xlsx,.xls,.csv,.png,.jpg,.jpeg,.webp,.gif';
@@ -21,6 +23,7 @@ interface Props {
 
 export function SourcesPanel({ projectId, documents, onChange }: Props) {
   const { t, mode, accent } = useTheme();
+  const { T } = useLanguage();
   void mode;
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState<UploadEntry[]>([]);
@@ -30,11 +33,11 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
   const startUpload = useCallback(async (file: File) => {
     const ext = getExtension(file.name);
     if (!SUPPORTED_EXTENSIONS.has(ext)) {
-      window.alert('Unsupported file type. Use PDF, Markdown, TXT, DOCX, Excel, CSV, or an image.');
+      window.alert(T.sourcesPanel.unsupportedFileType);
       return;
     }
     if (IMAGE_EXTENSIONS.has(ext) && imageCount >= 3) {
-      window.alert('This notebook already has 3 images. Remove one before adding another.');
+      window.alert(T.sourcesPanel.imageLimit);
       return;
     }
     const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
@@ -51,15 +54,15 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
       ));
     } catch (err) {
       console.error('Upload failed:', err);
-      window.alert(`Upload failed: ${(err as Error).message}`);
+      window.alert(T.sourcesPanel.uploadFailed((err as Error).message));
     } finally {
       setUploading((prev) => prev.filter((u) => u.id !== id));
       onChange();
     }
-  }, [imageCount, projectId, onChange]);
+  }, [imageCount, projectId, onChange, T]);
 
   const startUrlImport = useCallback(async () => {
-    const url = window.prompt('Paste a URL to import into this notebook:')?.trim();
+    const url = window.prompt(T.sourcesPanel.urlPrompt)?.trim();
     if (!url) return;
     const id = 'u' + Date.now() + Math.random().toString(36).slice(2, 6);
     setUploading((prev) => [...prev, { id, name: url, stage: 1, progress: 0.2 }]);
@@ -70,12 +73,12 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
       ));
     } catch (err) {
       console.error('URL import failed:', err);
-      window.alert(`URL import failed: ${(err as Error).message}`);
+      window.alert(T.sourcesPanel.urlImportFailed((err as Error).message));
     } finally {
       setUploading((prev) => prev.filter((u) => u.id !== id));
       onChange();
     }
-  }, [projectId, onChange]);
+  }, [projectId, onChange, T]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -90,12 +93,12 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
   };
 
   const onRemove = async (docId: string) => {
-    if (!window.confirm('Remove this document from the notebook?')) return;
+    if (!window.confirm(T.sourcesPanel.removeConfirm)) return;
     try {
       await api.deleteDocument(projectId, docId);
       onChange();
     } catch (err) {
-      window.alert(`Delete failed: ${(err as Error).message}`);
+      window.alert(T.sourcesPanel.deleteFailed((err as Error).message));
     }
   };
 
@@ -114,7 +117,7 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
           fontSize: 13, fontWeight: 600, color: t.text,
           fontFamily: 'Geist, system-ui, sans-serif',
           letterSpacing: '0.02em', textTransform: 'uppercase',
-        }}>Sources</div>
+        }}>{T.sourcesPanel.title}</div>
         <div style={{
           marginLeft: 'auto', fontSize: 11, color: t.text3,
           fontFamily: 'Geist Mono, monospace',
@@ -158,10 +161,10 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
             fontSize: 12.5, fontWeight: 600, color: t.text,
             fontFamily: 'Geist, system-ui, sans-serif',
           }}>
-            {dragOver ? 'Drop to upload' : 'Drop files or click to add sources'}
+            {dragOver ? T.sourcesPanel.dropActive : T.sourcesPanel.dropDefault}
           </div>
           <div style={{ fontSize: 10.5, color: t.text3, marginTop: 1 }}>
-            PDF, URL, Markdown, TXT, DOCX, Excel, CSV, images · max 20 MB · 3 image limit
+            {T.sourcesPanel.supportedTypes}
           </div>
         </div>
       </div>
@@ -182,7 +185,7 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
             cursor: 'pointer',
           }}
         >
-          Import URL
+          {T.sourcesPanel.importUrl}
         </button>
       </div>
 
@@ -193,7 +196,7 @@ export function SourcesPanel({ projectId, documents, onChange }: Props) {
             fontSize: 11.5, color: t.text3, lineHeight: 1.5,
             fontFamily: 'Geist, system-ui, sans-serif',
           }}>
-            No sources yet. Add files or import a URL to start.
+            {T.sourcesPanel.noSourcesYet}
           </div>
         )}
         {documents.map((doc) => (
@@ -216,19 +219,18 @@ function SourceRow({
   onRenamed: () => void;
 }) {
   const { t, mode, accent } = useTheme();
+  const { T } = useLanguage();
   const tone = Theme[mode];
   void tone;
   const [hover, setHover] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(doc.name);
   const cancelRef = useRef(false);
-  const badge = doc.status === 'processed' ? 'Ready'
-    : doc.status === 'error' ? 'Failed'
-    : 'Processing';
+  const badge = T.sourcesPanel.status[doc.status];
   const badgeColor = doc.status === 'processed' ? '#16A34A'
     : doc.status === 'error' ? '#DC2626'
     : '#F59E0B';
-  const descriptor = getDocumentDescriptor(doc);
+  const descriptor = getDocumentDescriptor(doc, T);
 
   const beginEdit = () => { setDraft(doc.name); cancelRef.current = false; setEditing(true); };
   const commit = async () => {
@@ -241,7 +243,7 @@ function SourceRow({
       await api.renameDocument(projectId, doc.id, next);
       onRenamed();
     } catch (err) {
-      window.alert(`Rename failed: ${(err as Error).message}`);
+      window.alert(T.sourcesPanel.renameFailed((err as Error).message));
     }
   };
 
@@ -287,7 +289,7 @@ function SourceRow({
         ) : (
           <div
             onClick={beginEdit}
-            title="Click to rename source"
+            title={T.sourcesPanel.clickToRename}
             style={{
               fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 500,
               color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -302,7 +304,7 @@ function SourceRow({
         }}>
           <span>{descriptor}</span>
           <span>·</span>
-          <span>{doc.chunksCreated} chunks</span>
+          <span>{T.sourcesPanel.chunks(doc.chunksCreated)}</span>
           <span>·</span>
           <span style={{ color: badgeColor, fontWeight: 600 }}>{badge}</span>
         </div>
@@ -311,7 +313,7 @@ function SourceRow({
         <>
           <button
             onClick={beginEdit}
-            title="Rename source"
+            title={T.sourcesPanel.renameSourceTooltip}
             style={{
               background: 'transparent', border: 'none', cursor: 'pointer',
               padding: 4, color: t.text3,
@@ -323,7 +325,7 @@ function SourceRow({
           </button>
           <button
             onClick={() => onRemove(doc.id)}
-            title="Remove from notebook"
+            title={T.sourcesPanel.removeSourceTooltip}
             style={{
               background: 'transparent', border: 'none', cursor: 'pointer',
               padding: 4, color: t.text3,
@@ -344,31 +346,32 @@ function getExtension(name: string): string {
   return dot >= 0 ? name.slice(dot).toLowerCase() : '';
 }
 
-function getDocumentDescriptor(doc: BackendDocument): string {
+function getDocumentDescriptor(doc: BackendDocument, T: Translations): string {
   const count = doc.pageCount || 0;
-  const label = getDocumentCountLabel(doc.kind, count);
+  const label = getDocumentCountLabel(doc.kind, count, T);
   return `${count} ${label}`;
 }
 
-function getDocumentCountLabel(kind: BackendDocumentKind | undefined, count: number): string {
+function getDocumentCountLabel(kind: BackendDocumentKind | undefined, count: number, T: Translations): string {
   switch (kind) {
     case 'xlsx':
-      return count === 1 ? 'section' : 'sections';
+      return T.sourcesPanel.countLabel.section(count);
     case 'image':
-      return count === 1 ? 'image' : 'images';
+      return T.sourcesPanel.countLabel.image(count);
     case 'url':
     case 'markdown':
     case 'text':
     case 'docx':
-      return count === 1 ? 'section' : 'sections';
+      return T.sourcesPanel.countLabel.section(count);
     case 'pdf':
     default:
-      return count === 1 ? 'page' : 'pages';
+      return T.sourcesPanel.countLabel.page(count);
   }
 }
 
 function UploadRow({ entry }: { entry: UploadEntry }) {
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   return (
     <div style={{
       display: 'flex', flexDirection: 'column',
@@ -394,7 +397,7 @@ function UploadRow({ entry }: { entry: UploadEntry }) {
           <div style={{
             fontSize: 10, color: accent.hue, fontWeight: 500,
             fontFamily: 'Geist, system-ui, sans-serif',
-          }}>{STAGES[Math.min(entry.stage, STAGES.length - 1)]}…</div>
+          }}>{T.sourcesPanel.stages[Math.min(entry.stage, STAGES.length - 1)]}…</div>
         </div>
       </div>
       <div style={{ height: 3, background: t.border, borderRadius: 2, overflow: 'hidden' }}>

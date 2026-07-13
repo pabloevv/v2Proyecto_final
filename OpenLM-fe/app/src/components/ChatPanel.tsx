@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import * as api from '../api/client.ts';
 import { readChat, writeChat } from '../data/notebookMeta.ts';
-import { SUGGESTED_QUESTIONS, FALLBACK_SUGGESTIONS } from '../data/suggestedQuestions.ts';
+import { getSuggestedQuestions, getFallbackSuggestions } from '../data/suggestedQuestions.ts';
 import type { AccentPalette, AssistantMessage, BackendDocument, BackendSource, ChatMessage } from '../types/index.ts';
 
 interface Props {
@@ -14,15 +15,9 @@ interface Props {
   documents: BackendDocument[];
 }
 
-const STEPS = [
-  'Searching notebook sources',
-  'Finding relevant sections',
-  'Checking document evidence',
-  'Drafting grounded answer',
-];
-
 export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Props) {
   const { t, accent } = useTheme();
+  const { T, lang } = useLanguage();
   const [messages, setMessages] = useState<ChatMessage[]>(() => readChat(projectId));
   const [pending, setPending] = useState(false);
   const [thinkingStage, setThinkingStage] = useState(0);
@@ -59,7 +54,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
     setStreamingText('');
 
     const stageTimer = window.setInterval(() => {
-      setThinkingStage((s) => Math.min(STEPS.length - 1, s + 1));
+      setThinkingStage((s) => Math.min(T.chatPanel.steps.length - 1, s + 1));
     }, 550);
 
     try {
@@ -80,7 +75,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
       setMessages((prev) => [...prev, {
         id: 'm' + (Date.now() + 1),
         role: 'assistant',
-        content: `I had trouble reaching the answer service. ${(err as Error).message}`,
+        content: T.chatPanel.errorReachingService((err as Error).message),
         sources: [],
         blocked: true,
       }]);
@@ -99,7 +94,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
     }
   };
 
-  const suggestions = SUGGESTED_QUESTIONS[accentKey] ?? FALLBACK_SUGGESTIONS;
+  const suggestions = getSuggestedQuestions(lang)[accentKey] ?? getFallbackSuggestions(lang);
   const empty = messages.length === 0 && !pending;
 
   return (
@@ -137,7 +132,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
           />
         ))}
         {pending && (
-          <PendingBlock thinkingStage={thinkingStage} streamingText={streamingText} />
+          <PendingBlock thinkingStage={thinkingStage} streamingText={streamingText} steps={T.chatPanel.steps} />
         )}
       </div>
 
@@ -149,13 +144,13 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
         {noDocs && (
           <InlineNote tone="warn">
             <Icon name="file-text" size={13} color="#92400E" />
-            Add a source to this notebook before asking questions.
+            {T.chatPanel.addSourceNote}
           </InlineNote>
         )}
         {!noDocs && noReady && (
           <InlineNote tone="info">
             <Icon name="clock" size={13} color="#92400E" />
-            Documents are still processing. You can ask once they show Ready.
+            {T.chatPanel.stillProcessingNote}
           </InlineNote>
         )}
         <div style={{
@@ -173,9 +168,9 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
             onKeyDown={onKey}
             disabled={disabled}
             placeholder={
-              noDocs ? 'Add a source to start asking questions…'
-              : pending ? 'Waiting for answer…'
-              : `Ask a question about ${notebookTitle}…`
+              noDocs ? T.chatPanel.placeholderNoDocs
+              : pending ? T.chatPanel.placeholderWaiting
+              : T.chatPanel.placeholderAsk(notebookTitle)
             }
             rows={1}
             style={{
@@ -198,7 +193,7 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
                 border: `1px solid ${t.border}`,
                 fontFamily: 'Geist Mono, monospace', fontSize: 9.5,
               }}>↵</span>
-              send
+              {T.chatPanel.sendHint}
             </div>
             <button
               onClick={() => submit()}
@@ -246,6 +241,7 @@ function EmptyChat({
   onPick: (s: string) => void;
 }) {
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   return (
     <div style={{
       flex: 1, display: 'flex', flexDirection: 'column',
@@ -265,11 +261,9 @@ function EmptyChat({
           fontFamily: 'Geist, system-ui, sans-serif',
           fontSize: 22, fontWeight: 600, color: t.text, letterSpacing: '-0.02em',
           marginBottom: 8,
-        }}>Ask anything about {notebookTitle}</div>
+        }}>{T.chatPanel.askAnything(notebookTitle)}</div>
         <div style={{ fontSize: 14, color: t.text2, maxWidth: 460, lineHeight: 1.5 }}>
-          {hasReady
-            ? 'Your answers will cite the specific source sections they came from. Try one of these to get started:'
-            : 'Upload and process at least one source to start asking questions.'}
+          {hasReady ? T.chatPanel.introReady : T.chatPanel.introNotReady}
         </div>
       </div>
       {hasReady && suggestions.length > 0 && (
@@ -308,6 +302,7 @@ function MessageBlock({
   onToggleSources: () => void;
 }) {
   const { t } = useTheme();
+  const { T } = useLanguage();
   if (message.role === 'user') {
     return (
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -317,7 +312,7 @@ function MessageBlock({
           color: '#fff', fontSize: 11, fontWeight: 700,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontFamily: 'Geist, system-ui, sans-serif',
-        }}>YO</div>
+        }}>{T.chatPanel.youAvatar}</div>
         <div style={{ flex: 1, paddingTop: 5 }}>
           <div style={{
             fontFamily: 'Geist, system-ui, sans-serif',
@@ -342,6 +337,7 @@ function AssistantBlock({
 }) {
   void isOpen;
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   const [copied, setCopied] = useState(false);
   const [openIdx, setOpenIdx] = useState<number | null>(null);
   const handleCopy = () => {
@@ -368,14 +364,14 @@ function AssistantBlock({
             fontFamily: 'Geist, system-ui, sans-serif',
             fontSize: 11.5, fontWeight: 600, color: accent.hue,
             letterSpacing: '0.06em', textTransform: 'uppercase',
-          }}>{message.blocked ? 'No grounded answer' : 'Grounded answer'}</div>
+          }}>{message.blocked ? T.chatPanel.noGroundedAnswer : T.chatPanel.groundedAnswer}</div>
           {!message.blocked && message.sources.length > 0 && (
             <div style={{
               display: 'flex', alignItems: 'center', gap: 5,
               fontSize: 11, color: t.text3, fontFamily: 'Geist, system-ui, sans-serif',
             }}>
               <Icon name="check" size={11} color="#16A34A" stroke={2.5} />
-              From {message.sources.length} source{message.sources.length === 1 ? '' : 's'}
+              {T.chatPanel.fromSources(message.sources.length)}
             </div>
           )}
         </div>
@@ -392,7 +388,7 @@ function AssistantBlock({
                 fontFamily: 'Geist, system-ui, sans-serif',
                 fontSize: 15, lineHeight: 1.65, color: t.text,
                 margin: '0 0 12px',
-              }}>{renderWithCitations(para, accent.hue, onCite)}</p>
+              }}>{renderWithCitations(para, accent.hue, onCite, T.chatPanel.viewSource)}</p>
             ))}
 
             {!message.blocked && message.sources.length > 0 && (
@@ -418,7 +414,7 @@ function AssistantBlock({
               borderTop: `1px solid ${t.border}`,
               display: 'flex', alignItems: 'center', gap: 6,
             }}>
-              <ActionBtn label={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'quote'} onClick={handleCopy} />
+              <ActionBtn label={copied ? T.chatPanel.copied : T.chatPanel.copy} icon={copied ? 'check' : 'quote'} onClick={handleCopy} />
               <div style={{ flex: 1 }} />
               {!message.blocked && (
                 <div style={{
@@ -426,7 +422,7 @@ function AssistantBlock({
                   fontFamily: 'Geist Mono, monospace',
                   display: 'flex', alignItems: 'center', gap: 6,
                 }}>
-                  <span style={{ color: accent.hue }}>●</span> grounded
+                  <span style={{ color: accent.hue }}>●</span> {T.chatPanel.groundedTag}
                 </div>
               )}
             </div>
@@ -443,6 +439,7 @@ function renderWithCitations(
   text: string,
   accentHue: string,
   onCite: (n: number) => void,
+  viewSourceLabel: string,
 ): ReactNode[] {
   const nodes: ReactNode[] = [];
   const re = /\[\s*(?:source|fuente)\s*(\d+)[^\]]*\]/gi;
@@ -456,7 +453,7 @@ function renderWithCitations(
       <span
         key={`cite-${key++}`}
         onClick={() => onCite(n)}
-        title="Ver fuente"
+        title={viewSourceLabel}
         style={{
           color: accentHue, fontWeight: 600, cursor: 'pointer',
           borderBottom: `1px dotted ${accentHue}`, padding: '0 1px',
@@ -481,9 +478,10 @@ function SourceChip({
   onToggle: () => void;
 }) {
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   const btnRef = useRef<HTMLButtonElement>(null);
   const [coords, setCoords] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
-  const relevance = src.score >= 0.6 ? 'High' : src.score >= 0.4 ? 'Med' : 'Low';
+  const relevance = src.score >= 0.6 ? T.chatPanel.relevance.high : src.score >= 0.4 ? T.chatPanel.relevance.med : T.chatPanel.relevance.low;
   const canOpenFile = !!doc?.storedFilename;
   const openFile = () => {
     const page = doc?.kind === 'pdf' ? src.pageNumber : undefined;
@@ -582,7 +580,7 @@ function SourceChip({
               }}>{src.content}</div>
             ) : (
               <div style={{ fontSize: 11.5, color: t.text3, fontStyle: 'italic' }}>
-                Cached passage not available for this answer.
+                {T.chatPanel.cachedNotAvailable}
               </div>
             )}
 
@@ -591,9 +589,9 @@ function SourceChip({
             }}>
               <span style={{
                 fontSize: 10.5, fontWeight: 600,
-                color: relevance === 'High' ? accent.hue : t.text2,
+                color: relevance === T.chatPanel.relevance.high ? accent.hue : t.text2,
               }}>
-                {relevance} relevance · {src.score.toFixed(2)}
+                {T.chatPanel.relevanceLine(relevance, src.score.toFixed(2))}
               </span>
               <div style={{ flex: 1 }} />
               {canOpenFile && (
@@ -608,7 +606,7 @@ function SourceChip({
                   }}
                 >
                   <Icon name="file-text" size={11} color="#fff" />
-                  {doc?.kind === 'pdf' ? `Open ${src.locationLabel}` : 'Open file'}
+                  {doc?.kind === 'pdf' ? T.chatPanel.openLocation(src.locationLabel) : T.chatPanel.openFile}
                   <Icon name="arrow-right" size={11} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
                 </button>
               )}
@@ -621,7 +619,7 @@ function SourceChip({
   );
 }
 
-function PendingBlock({ thinkingStage, streamingText }: { thinkingStage: number; streamingText: string }) {
+function PendingBlock({ thinkingStage, streamingText, steps }: { thinkingStage: number; streamingText: string; steps: readonly string[] }) {
   const { t, accent } = useTheme();
   return (
     <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
@@ -636,7 +634,7 @@ function PendingBlock({ thinkingStage, streamingText }: { thinkingStage: number;
       <div style={{ flex: 1, minWidth: 0 }}>
         {!streamingText && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {STEPS.map((s, i) => {
+            {steps.map((s, i) => {
               const isDone = i < thinkingStage;
               const isActive = i === thinkingStage;
               return (

@@ -4,6 +4,7 @@ import { PortalShell } from '../components/PortalShell.tsx';
 import { NotebookCard } from '../ui/NotebookCard.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { Accents } from '../theme/tokens.ts';
 import { getMeta } from '../data/notebookMeta.ts';
@@ -12,6 +13,7 @@ import { loadNotebooks, formatRelative, type NotebookRow } from '../data/aggrega
 export function AllNotebooksPage() {
   const navigate = useNavigate();
   const { t, mode } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
   const [rows, setRows] = useState<NotebookRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,9 +36,9 @@ export function AllNotebooksPage() {
         <div style={{
           fontFamily: 'Geist, system-ui, sans-serif', fontSize: 28, fontWeight: 600,
           color: t.text, letterSpacing: '-0.02em', marginBottom: 6,
-        }}>All notebooks</div>
+        }}>{T.allNotebooks.title}</div>
         <div style={{ fontSize: 14, color: t.text2, marginBottom: 24 }}>
-          {loading ? 'Loading…' : `${rows.length} notebook${rows.length === 1 ? '' : 's'} in your workspace`}
+          {loading ? T.common.loading : T.allNotebooks.subtitle(rows.length)}
         </div>
 
         <div style={{
@@ -47,7 +49,7 @@ export function AllNotebooksPage() {
           <Icon name="search" size={17} color={t.text2} />
           <input
             value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search notebooks…"
+            placeholder={T.allNotebooks.searchPlaceholder}
             style={{
               flex: 1, border: 'none', outline: 'none', background: 'transparent',
               fontFamily: 'Geist, system-ui, sans-serif', fontSize: 13.5, color: t.text,
@@ -58,10 +60,10 @@ export function AllNotebooksPage() {
         {!loading && rows.length === 0 && (
           <EmptyState
             t={t}
-            title="No notebooks yet"
-            body="Create your first notebook from the dashboard."
+            title={T.allNotebooks.emptyTitle}
+            body={T.allNotebooks.emptyBody}
             action={() => navigate('/dashboard')}
-            actionLabel="Go to dashboard"
+            actionLabel={T.allNotebooks.goToDashboard}
           />
         )}
 
@@ -78,11 +80,11 @@ export function AllNotebooksPage() {
               >
                 <NotebookCard
                   title={row.project.name}
-                  description={row.project.description || 'No description provided.'}
+                  description={row.project.description || T.dashboard.noDescription}
                   icon={meta.icon}
                   accent={Accents[meta.accent]}
                   docCount={row.documentCount}
-                  updated={formatRelative(row.project.updatedAt)}
+                  updated={formatRelative(row.project.updatedAt, T)}
                   status={row.status}
                   mode={mode}
                   width="100%"

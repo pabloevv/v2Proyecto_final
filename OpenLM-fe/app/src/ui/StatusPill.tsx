@@ -1,5 +1,6 @@
 import type { UiStatus } from '../types/index.ts';
 import type { ThemeMode } from '../theme/tokens.ts';
+import { useLanguage } from '../context/LanguageContext.tsx';
 
 const map: Record<UiStatus, { bg: string; fg: string; dot: string }> = {
   Ready: { bg: '#ECFDF5', fg: '#047857', dot: '#10B981' },
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export function StatusPill({ status, mode = 'light' }: Props) {
+  const { T } = useLanguage();
   const c = map[status];
   return (
     <div style={{
@@ -30,7 +32,7 @@ export function StatusPill({ status, mode = 'light' }: Props) {
         background: c.dot,
         boxShadow: status === 'Processing' ? `0 0 0 3px ${c.dot}22` : 'none',
       }} />
-      {status}
+      {T.statusPill[status]}
     </div>
   );
 }

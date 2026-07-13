@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { PortalShell } from '../components/PortalShell.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import * as api from '../api/client.ts';
 import { loadFiles, formatRelative, type FileRow } from '../data/aggregate.ts';
@@ -11,6 +12,7 @@ import { EmptyState } from './AllNotebooks.tsx';
 export function FilesPage() {
   const navigate = useNavigate();
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
   const [files, setFiles] = useState<FileRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,9 +41,9 @@ export function FilesPage() {
         <div style={{
           fontFamily: 'Geist, system-ui, sans-serif', fontSize: 28, fontWeight: 600,
           color: t.text, letterSpacing: '-0.02em', marginBottom: 6,
-        }}>Files</div>
+        }}>{T.files.title}</div>
         <div style={{ fontSize: 14, color: t.text2, marginBottom: 24 }}>
-          {loading ? 'Loading…' : `${files.length} file${files.length === 1 ? '' : 's'} across all notebooks`}
+          {loading ? T.common.loading : T.files.subtitle(files.length)}
         </div>
 
         <div style={{
@@ -52,7 +54,7 @@ export function FilesPage() {
           <Icon name="search" size={17} color={t.text2} />
           <input
             value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search files or notebooks…"
+            placeholder={T.files.searchPlaceholder}
             style={{
               flex: 1, border: 'none', outline: 'none', background: 'transparent',
               fontFamily: 'Geist, system-ui, sans-serif', fontSize: 13.5, color: t.text,
@@ -61,7 +63,7 @@ export function FilesPage() {
         </div>
 
         {!loading && files.length === 0 && (
-          <EmptyState t={t} title="No files yet" body="Upload sources inside a notebook to see them here." />
+          <EmptyState t={t} title={T.files.emptyTitle} body={T.files.emptyBody} />
         )}
 
         {filtered.length > 0 && (
@@ -69,6 +71,7 @@ export function FilesPage() {
             {filtered.map((row, i) => {
               const badgeColor = row.doc.status === 'processed' ? '#16A34A'
                 : row.doc.status === 'error' ? '#DC2626' : '#F59E0B';
+              const badgeLabel = T.sourcesPanel.status[row.doc.status];
               return (
                 <div key={row.doc.id} style={{
                   display: 'flex', alignItems: 'center', gap: 14,
@@ -89,18 +92,18 @@ export function FilesPage() {
                       color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                     }}>{row.doc.name}</div>
                     <div style={{ fontSize: 11.5, color: t.text3, display: 'flex', gap: 8, marginTop: 2 }}>
-                      <span style={{ textTransform: 'uppercase' }}>{row.doc.kind || 'file'}</span>
+                      <span style={{ textTransform: 'uppercase' }}>{row.doc.kind || T.files.fileFallback}</span>
                       <span>·</span>
-                      <span>{row.doc.pageCount || 0} sections</span>
+                      <span>{T.files.sections(row.doc.pageCount || 0)}</span>
                       <span>·</span>
-                      <span style={{ color: badgeColor, fontWeight: 600 }}>{row.doc.status}</span>
+                      <span style={{ color: badgeColor, fontWeight: 600 }}>{badgeLabel}</span>
                       <span>·</span>
-                      <span>{formatRelative(row.doc.createdAt)}</span>
+                      <span>{formatRelative(row.doc.createdAt, T)}</span>
                     </div>
                   </div>
                   <button
                     onClick={() => navigate(`/notebook/${row.project.id}`)}
-                    title="Open notebook"
+                    title={T.files.openNotebookTitle}
                     style={{
                       padding: '6px 12px', borderRadius: 8,
                       background: 'transparent', border: `1px solid ${t.border}`,
@@ -112,7 +115,7 @@ export function FilesPage() {
                   {row.doc.storedFilename && (
                     <button
                       onClick={() => openFile(row)}
-                      title="Open file"
+                      title={T.files.openFileTitle}
                       style={{
                         display: 'inline-flex', alignItems: 'center', gap: 5,
                         padding: '6px 12px', borderRadius: 8,
@@ -121,7 +124,7 @@ export function FilesPage() {
                         fontFamily: 'Geist, system-ui, sans-serif',
                       }}
                     >
-                      Open
+                      {T.files.open}
                       <Icon name="arrow-right" size={12} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
                     </button>
                   )}

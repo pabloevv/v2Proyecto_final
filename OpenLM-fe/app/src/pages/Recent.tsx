@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { PortalShell } from '../components/PortalShell.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import { loadRecentQuestions, formatRelative, type RecentQuestion } from '../data/aggregate.ts';
 import { EmptyState } from './AllNotebooks.tsx';
@@ -10,6 +11,7 @@ import { EmptyState } from './AllNotebooks.tsx';
 export function RecentPage() {
   const navigate = useNavigate();
   const { t, accent } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
   const [items, setItems] = useState<RecentQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,18 +26,18 @@ export function RecentPage() {
         <div style={{
           fontFamily: 'Geist, system-ui, sans-serif', fontSize: 28, fontWeight: 600,
           color: t.text, letterSpacing: '-0.02em', marginBottom: 6,
-        }}>Recent questions</div>
+        }}>{T.recent.title}</div>
         <div style={{ fontSize: 14, color: t.text2, marginBottom: 24 }}>
-          {loading ? 'Loading…' : `${items.length} question${items.length === 1 ? '' : 's'} you've asked across notebooks`}
+          {loading ? T.common.loading : T.recent.subtitle(items.length)}
         </div>
 
         {!loading && items.length === 0 && (
           <EmptyState
             t={t}
-            title="No questions yet"
-            body="Ask something inside a notebook and it will show up here."
+            title={T.recent.emptyTitle}
+            body={T.recent.emptyBody}
             action={() => navigate('/notebooks')}
-            actionLabel="Browse notebooks"
+            actionLabel={T.recent.browseNotebooks}
           />
         )}
 
@@ -65,7 +67,7 @@ export function RecentPage() {
                 }}>{q.question}</div>
                 <div style={{ fontSize: 11.5, color: t.text3, marginTop: 4, display: 'flex', gap: 8 }}>
                   <span style={{ color: accent.hue, fontWeight: 600 }}>{q.projectName}</span>
-                  {q.ts > 0 && (<><span>·</span><span>{formatRelative(q.ts)}</span></>)}
+                  {q.ts > 0 && (<><span>·</span><span>{formatRelative(q.ts, T)}</span></>)}
                 </div>
               </div>
               <Icon name="arrow-right" size={15} color={t.text3} />

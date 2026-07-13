@@ -5,7 +5,9 @@ import { CreateNotebookModal } from '../components/CreateNotebookModal.tsx';
 import { NotebookCard } from '../ui/NotebookCard.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
+import type { Translations } from '../i18n/translations.ts';
 import { Accents } from '../theme/tokens.ts';
 import * as api from '../api/client.ts';
 import { autoAssign, getMeta, removeMeta, setMeta } from '../data/notebookMeta.ts';
@@ -22,6 +24,7 @@ interface DashRow {
 export function DashboardPage() {
   const navigate = useNavigate();
   const { t, mode } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
   const [rows, setRows] = useState<DashRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,8 +73,8 @@ export function DashboardPage() {
 
   const totalDocs = rows.reduce((acc, r) => acc + r.documentCount, 0);
   const hour = new Date().getHours();
-  const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const firstName = (user?.name || 'there').split(' ')[0];
+  const greet = hour < 12 ? T.dashboard.greetingMorning : hour < 18 ? T.dashboard.greetingAfternoon : T.dashboard.greetingEvening;
+  const firstName = (user?.name || T.dashboard.fallbackName).split(' ')[0];
 
   const onCreate = async (payload: {
     name: string; description: string;
@@ -120,8 +123,8 @@ export function DashboardPage() {
         }}>{greet}, {firstName}</div>
         <div style={{ fontSize: 14, color: t.text2, marginBottom: 28 }}>
           {loading
-            ? 'Loading notebooks…'
-            : `${rows.length} notebook${rows.length === 1 ? '' : 's'} · ${totalDocs} document${totalDocs === 1 ? '' : 's'} indexed across your workspace`}
+            ? T.dashboard.loadingNotebooks
+            : T.dashboard.subtitle(rows.length, totalDocs)}
         </div>
 
         {error && (
@@ -129,7 +132,7 @@ export function DashboardPage() {
             padding: '10px 14px', borderRadius: 10,
             background: '#FEE2E2', color: '#991B1B', marginBottom: 18, fontSize: 13,
           }}>
-            Failed to load notebooks: {error}. Is the backend running on http://localhost:4000?
+            {T.dashboard.loadError(error)}
           </div>
         )}
 
@@ -142,7 +145,7 @@ export function DashboardPage() {
             <Icon name="search" size={17} color={t.text2} />
             <input
               type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notebooks…"
+              placeholder={T.dashboard.searchPlaceholder}
               style={{
                 flex: 1, border: 'none', outline: 'none', background: 'transparent',
                 fontFamily: 'Geist, system-ui, sans-serif', fontSize: 13.5,
@@ -166,17 +169,17 @@ export function DashboardPage() {
             whiteSpace: 'nowrap', flexShrink: 0,
           }}>
             <Icon name="plus" size={16} color="#fff" stroke={2.2} />
-            New notebook
+            {T.dashboard.newNotebook}
           </button>
           <div style={{ flex: 1 }} />
-          <button onClick={reload} title="Refresh" style={{
+          <button onClick={reload} title={T.dashboard.refresh} style={{
             height: 44, padding: '0 12px', borderRadius: 10,
             background: t.surface, border: `1px solid ${t.border}`, color: t.text2,
             display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer',
             fontFamily: 'Geist, system-ui, sans-serif', fontSize: 12.5,
           }}>
             <Icon name="arrow-right" size={14} color={t.text2} style={{ transform: 'rotate(45deg)' }} />
-            Refresh
+            {T.dashboard.refresh}
           </button>
         </div>
 
@@ -192,11 +195,11 @@ export function DashboardPage() {
               <ClickableCard key={row.project.id} onClick={() => onOpen(row.project.id)}>
                 <NotebookCard
                   title={row.project.name}
-                  description={row.project.description || 'No description provided.'}
+                  description={row.project.description || T.dashboard.noDescription}
                   icon={row.icon}
                   accent={Accents[accentKey]}
                   docCount={row.documentCount}
-                  updated={formatRelative(row.project.updatedAt)}
+                  updated={formatRelative(row.project.updatedAt, T)}
                   status={row.status}
                   mode={mode}
                   width="100%"
@@ -224,9 +227,9 @@ export function DashboardPage() {
             }}>
               <Icon name="plus" size={22} color="#4F46E5" stroke={2} />
             </div>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>Create new notebook</div>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>{T.dashboard.createCardTitle}</div>
             <div style={{ fontSize: 11.5, color: t.text3, maxWidth: 200, textAlign: 'center' }}>
-              Upload files and ask grounded questions
+              {T.dashboard.createCardBody}
             </div>
           </button>
         </div>
@@ -239,15 +242,15 @@ export function DashboardPage() {
             <div style={{
               fontSize: 16, fontWeight: 600, color: t.text, marginBottom: 8,
               fontFamily: 'Geist, system-ui, sans-serif',
-            }}>No notebooks yet</div>
+            }}>{T.dashboard.noNotebooksTitle}</div>
             <div style={{ fontSize: 13, color: t.text2, marginBottom: 18 }}>
-              Create your first notebook to start organizing company knowledge.
+              {T.dashboard.noNotebooksBody}
             </div>
             <button onClick={() => setShowModal(true)} style={{
               padding: '10px 18px', borderRadius: 10,
               background: '#4F46E5', color: '#fff', border: 'none', fontWeight: 600,
               cursor: 'pointer', fontFamily: 'Geist, system-ui, sans-serif',
-            }}>Create notebook</button>
+            }}>{T.dashboard.createNotebookBtn}</button>
           </div>
         )}
       </div>
@@ -281,17 +284,17 @@ function ClickableCard({ children, onClick }: { children: ReactNode; onClick: ()
   );
 }
 
-function formatRelative(iso: string): string {
+function formatRelative(iso: string, T: Translations): string {
   try {
     const d = new Date(iso);
     const diff = Date.now() - d.getTime();
     const min = Math.round(diff / 60000);
-    if (min < 1) return 'Just now';
-    if (min < 60) return `${min}m ago`;
+    if (min < 1) return T.relativeTime.justNow;
+    if (min < 60) return T.relativeTime.minutesAgo(min);
     const hr = Math.round(min / 60);
-    if (hr < 24) return `${hr}h ago`;
+    if (hr < 24) return T.relativeTime.hoursAgo(hr);
     const day = Math.round(hr / 24);
-    if (day < 7) return `${day}d ago`;
+    if (day < 7) return T.relativeTime.daysAgo(day);
     return d.toLocaleDateString();
   } catch {
     return iso;

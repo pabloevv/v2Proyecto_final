@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Accents } from '../theme/tokens.ts';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import type { AccentPalette, IconName } from '../types/index.ts';
 
@@ -23,6 +24,7 @@ const ICONS: IconName[] = ['scale', 'chart', 'users', 'cpu', 'workflow', 'megaph
 
 export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
   const { t } = useTheme();
+  const { T } = useLanguage();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [department, setDepartment] = useState('Legal');
@@ -34,7 +36,7 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
     if (!canSubmit) return;
     onCreate({
       name: name.trim(),
-      description: description.trim() || 'A new notebook',
+      description: description.trim() || T.createNotebookModal.defaultDescription,
       accent: accentKey,
       icon,
       department,
@@ -95,13 +97,13 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
             <div style={{
               fontSize: 11, fontWeight: 600, letterSpacing: '0.06em',
               textTransform: 'uppercase', color: accent.text || accent.hue, marginBottom: 4,
-            }}>New notebook</div>
+            }}>{T.createNotebookModal.newNotebookLabel}</div>
             <div style={{
               fontFamily: 'Geist, system-ui, sans-serif',
               fontSize: 22, fontWeight: 600, color: t.text, letterSpacing: '-0.02em',
-            }}>{name || 'Untitled notebook'}</div>
+            }}>{name || T.createNotebookModal.untitledNotebook}</div>
             <div style={{ fontSize: 12.5, color: t.text2, marginTop: 4 }}>
-              {description || 'Add a description to describe what this workspace is for.'}
+              {description || T.createNotebookModal.descriptionFallback}
             </div>
           </div>
           <button onClick={onClose} style={{
@@ -116,23 +118,23 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
         </div>
 
         <div style={{ padding: '24px 28px', display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <Field label="Name">
+          <Field label={T.createNotebookModal.nameFieldLabel}>
             <input
               autoFocus
               value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Procurement Contracts"
+              placeholder={T.createNotebookModal.namePlaceholder}
               style={inputCss}
             />
           </Field>
-          <Field label="Description (optional)">
+          <Field label={T.createNotebookModal.descFieldLabel}>
             <textarea
               value={description} onChange={(e) => setDescription(e.target.value)}
-              placeholder="What kinds of documents and questions live in this notebook?"
+              placeholder={T.createNotebookModal.descPlaceholder}
               rows={2}
               style={{ ...inputCss, resize: 'vertical', minHeight: 64, padding: '10px 14px' }}
             />
           </Field>
-          <Field label="Department">
+          <Field label={T.createNotebookModal.departmentFieldLabel}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {DEPARTMENTS.map((d) => (
                 <button key={d} onClick={() => setDepartment(d)} style={{
@@ -142,11 +144,11 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
                   border: `1px solid ${department === d ? accent.hue : t.border}`,
                   fontFamily: 'Geist, system-ui, sans-serif', fontSize: 12, fontWeight: 500,
                   cursor: 'pointer',
-                }}>{d}</button>
+                }}>{T.createNotebookModal.departments[d] ?? d}</button>
               ))}
             </div>
           </Field>
-          <Field label="Accent color">
+          <Field label={T.createNotebookModal.accentFieldLabel}>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {(Object.entries(Accents) as [AccentPalette, typeof Accents.legal][]).map(([k, a]) => (
                 <button key={k} onClick={() => setAccentKey(k)} style={{
@@ -160,12 +162,12 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
                   color: accentKey === k ? (a.text || a.hue) : t.text2,
                 }}>
                   <span style={{ width: 18, height: 18, borderRadius: 9, background: a.hue, flexShrink: 0 }} />
-                  {a.name.split(' ')[0]}
+                  {T.accentNames[k]}
                 </button>
               ))}
             </div>
           </Field>
-          <Field label="Icon">
+          <Field label={T.createNotebookModal.iconFieldLabel}>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {ICONS.map((i) => (
                 <button key={i} onClick={() => setIcon(i)} style={{
@@ -190,14 +192,14 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
           background: t.muted,
         }}>
           <div style={{ flex: 1, fontSize: 11.5, color: t.text3 }}>
-            You can add documents and tweak settings any time after creation.
+            {T.createNotebookModal.footerNote}
           </div>
           <button onClick={onClose} style={{
             padding: '9px 16px', borderRadius: 8,
             background: 'transparent', border: `1px solid ${t.border}`,
             color: t.text, fontSize: 13, fontWeight: 500, cursor: 'pointer',
             fontFamily: 'Geist, system-ui, sans-serif',
-          }}>Cancel</button>
+          }}>{T.createNotebookModal.cancel}</button>
           <button onClick={submit} disabled={!canSubmit} style={{
             padding: '9px 18px', borderRadius: 8,
             background: canSubmit ? accent.hue : t.border,
@@ -205,7 +207,7 @@ export function CreateNotebookModal({ onCreate, onClose, busy }: Props) {
             fontSize: 13, fontWeight: 600, cursor: canSubmit ? 'pointer' : 'default',
             fontFamily: 'Geist, system-ui, sans-serif',
             boxShadow: canSubmit ? `0 4px 12px ${accent.glow}` : 'none',
-          }}>{busy ? 'Creating…' : 'Create notebook'}</button>
+          }}>{busy ? T.createNotebookModal.creating : T.createNotebookModal.create}</button>
         </div>
       </div>
     </div>

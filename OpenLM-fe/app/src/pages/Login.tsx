@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode
 import { useNavigate } from 'react-router-dom';
 import { BrandPanelAnimation } from '../components/BrandPanelAnimation.tsx';
 import { useSession } from '../context/SessionContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import * as api from '../api/client.ts';
 import { Icon } from '../ui/Icon.tsx';
 import { OpenLMWordmark } from '../ui/Logo.tsx';
@@ -25,6 +26,7 @@ const inputStyle: CSSProperties = {
 export function LoginPage() {
   const navigate = useNavigate();
   const { user, signIn } = useSession();
+  const { T } = useLanguage();
   const [email, setEmail] = useState('sarah.chen@acme.co');
   const [password, setPassword] = useState('demo1234');
   const [loading, setLoading] = useState(false);
@@ -74,15 +76,15 @@ export function LoginPage() {
             fontFamily: 'Geist, system-ui, sans-serif', fontSize: 13,
             letterSpacing: '0.22em', textTransform: 'uppercase',
             color: '#A5B4FC', marginBottom: 16, fontWeight: 500,
-          }}>OpenLM · Workspace</div>
+          }}>{T.login.workspaceTag}</div>
           <div style={{
             fontFamily: 'Geist, system-ui, sans-serif', fontSize: 44,
             fontWeight: 500, lineHeight: 1.1, letterSpacing: '-0.025em',
           }}>
-            Your documents,<br />asked anything.
+            {T.login.heroLine1}<br />{T.login.heroLine2}
           </div>
           <div style={{ marginTop: 18, fontSize: 15, color: '#C7D2FE', lineHeight: 1.55, maxWidth: 400 }}>
-            Notebooks that read your files and answer with citations — built for the way enterprise teams work.
+            {T.login.heroSubtitle}
           </div>
         </div>
       </div>
@@ -96,19 +98,19 @@ export function LoginPage() {
           <div style={{
             fontFamily: 'Geist, system-ui, sans-serif', fontWeight: 600,
             fontSize: 30, color: '#111827', letterSpacing: '-0.025em', marginBottom: 8,
-          }}>Sign in to OpenLM</div>
+          }}>{T.login.title}</div>
           <div style={{ fontSize: 14, color: '#6B7280', marginBottom: 32 }}>
-            Welcome back. Use your work account to continue.
+            {T.login.subtitle}
           </div>
 
-          <FormField label="Work email" icon="mail">
+          <FormField label={T.login.emailLabel} icon="mail">
             <input
               type="email" value={email}
               onChange={(e) => setEmail(e.target.value)}
               style={inputStyle}
             />
           </FormField>
-          <FormField label="Password" icon="lock">
+          <FormField label={T.login.passwordLabel} icon="lock">
             <input
               type="password" value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -129,9 +131,9 @@ export function LoginPage() {
           }}>
             {loading && <MiniSpinner size={15} />}
             {success && <Icon name="check" size={18} color="#fff" stroke={2.5} />}
-            {!loading && !success && 'Sign in'}
-            {loading && !success && 'Signing in…'}
-            {success && 'Welcome'}
+            {!loading && !success && T.login.signIn}
+            {loading && !success && T.login.signingIn}
+            {success && T.login.welcome}
           </button>
 
           <div style={{
@@ -139,7 +141,7 @@ export function LoginPage() {
             color: '#9CA3AF', fontSize: 11.5,
           }}>
             <div style={{ flex: 1, height: 1, background: '#E5E7EB' }} />
-            OR
+            {T.login.or}
             <div style={{ flex: 1, height: 1, background: '#E5E7EB' }} />
           </div>
 
@@ -153,11 +155,11 @@ export function LoginPage() {
             cursor: 'pointer',
           }}>
             <Icon name="lock" size={15} />
-            Continue with company SSO
+            {T.login.sso}
           </button>
 
           <div style={{ marginTop: 28, fontSize: 11.5, color: '#9CA3AF', textAlign: 'center' }}>
-            Protected by enterprise-grade encryption · SOC 2 Type II
+            {T.login.footer}
           </div>
         </form>
       </div>

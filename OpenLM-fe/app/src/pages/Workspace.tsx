@@ -7,6 +7,7 @@ import { NotebookBackground } from '../ui/NotebookBackground.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import { StatusPill } from '../ui/StatusPill.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
+import { useLanguage } from '../context/LanguageContext.tsx';
 import { useSession } from '../context/SessionContext.tsx';
 import * as api from '../api/client.ts';
 import { getMeta, readChat } from '../data/notebookMeta.ts';
@@ -16,6 +17,7 @@ export function WorkspacePage() {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { t, mode, accent, setAccent } = useTheme();
+  const { T } = useLanguage();
   const { user, signOut } = useSession();
 
   const [project, setProject] = useState<BackendProject | null>(null);
@@ -103,7 +105,7 @@ export function WorkspacePage() {
       {recentQs.length === 0 && (
         <div style={{
           padding: '0 10px', fontSize: 11.5, color: t.text3, lineHeight: 1.4, fontStyle: 'italic',
-        }}>Your recent questions will appear here.</div>
+        }}>{T.workspace.recentQuestionsPlaceholder}</div>
       )}
       {recentQs.map((m) => (
         <div key={m.id} style={{
@@ -143,7 +145,7 @@ export function WorkspacePage() {
             fontWeight: 500, cursor: 'pointer',
           }}>
             <Icon name="arrow-right" size={13} color={t.text2} style={{ transform: 'rotate(180deg)' }} />
-            Dashboard
+            {T.workspace.dashboard}
           </button>
           <div style={{ color: t.text3, fontSize: 12, fontFamily: 'Geist Mono, monospace' }}>/</div>
           <div style={{
@@ -177,7 +179,7 @@ export function WorkspacePage() {
             ) : (
               <div
                 onClick={project ? beginEditName : undefined}
-                title={project ? 'Click to rename' : undefined}
+                title={project ? T.workspace.renameTooltip : undefined}
                 style={{
                   fontFamily: 'Geist, system-ui, sans-serif',
                   fontSize: 18, fontWeight: 600, color: t.text, letterSpacing: '-0.015em',
@@ -185,10 +187,10 @@ export function WorkspacePage() {
                   borderRadius: 6, padding: '1px 6px', margin: '-2px -7px',
                   display: 'inline-block',
                 }}
-              >{project?.name ?? 'Loading…'}</div>
+              >{project?.name ?? T.workspace.loadingName}</div>
             )}
             <div style={{ fontSize: 11.5, color: t.text2 }}>
-              {documents.length} document{documents.length === 1 ? '' : 's'} · {sectionCount} sections indexed
+              {T.workspace.documentsIndexed(documents.length, sectionCount)}
             </div>
           </div>
           <div style={{ flex: 1 }} />
@@ -209,7 +211,7 @@ export function WorkspacePage() {
             flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
             color: t.text2, fontSize: 13,
           }}>
-            Loading notebook…
+            {T.workspace.loadingNotebook}
           </div>
         ) : (
           <div style={{
@@ -220,7 +222,7 @@ export function WorkspacePage() {
             <SourcesPanel projectId={projectId} documents={documents} onChange={reload} />
             <ChatPanel
               projectId={projectId}
-              notebookTitle={project?.name ?? 'Notebook'}
+              notebookTitle={project?.name ?? T.workspace.notebookFallback}
               accentKey={meta.accent}
               documents={documents}
             />
