@@ -152,11 +152,7 @@ export function DashboardPage() {
                 color: t.text,
               }}
             />
-            <span style={{
-              fontFamily: 'Geist Mono, monospace', fontSize: 10.5,
-              color: t.text3, padding: '3px 6px',
-              border: `1px solid ${t.border}`, borderRadius: 4,
-            }}>⌘ K</span>
+            
           </div>
 
           <button onClick={() => setShowModal(true)} style={{
