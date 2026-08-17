@@ -115,6 +115,11 @@ export function writeChat(projectId: string, messages: ChatMessage[]): void {
   } catch { /* ignore */ }
 }
 
+/* Delete a notebook's saved conversation (used by "New chat"). */
+export function clearChat(projectId: string): void {
+  try { localStorage.removeItem(CHAT_KEY(projectId)); } catch { /* ignore */ }
+}
+
 /* Keep the heavy cached source passages only for the last N answers, so the
    "jump to reference" cache stays bounded. Older answers keep their source
    metadata (name, page, score) but drop the full text. */

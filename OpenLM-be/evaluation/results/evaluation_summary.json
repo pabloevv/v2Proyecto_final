@@ -1,0 +1,46 @@
+{
+  "generated_at": "2026-08-11T00:31:53.906623+00:00",
+  "dataset_cases": 26,
+  "answerable_cases": 20,
+  "embedding_model": "nvidia/llama-nemotron-embed-1b-v2",
+  "k": 5,
+  "retrieval_comparison": {
+    "bm25": {
+      "precision_at_5": 0.31,
+      "recall_at_5": 0.5083333333333333,
+      "mrr": 0.7916666666666667,
+      "hit_at_5": 0.95
+    },
+    "semantic": {
+      "precision_at_5": 0.32,
+      "recall_at_5": 0.5725,
+      "mrr": 0.8833333333333334,
+      "hit_at_5": 1.0
+    },
+    "hybrid": {
+      "precision_at_5": 0.33999999999999997,
+      "recall_at_5": 0.5891666666666666,
+      "mrr": 0.8916666666666666,
+      "hit_at_5": 1.0
+    },
+    "hybrid_neighbors": {
+      "precision_at_5": 0.33999999999999997,
+      "recall_at_5": 0.5891666666666666,
+      "mrr": 0.8916666666666666,
+      "hit_at_5": 1.0
+    }
+  },
+  "end_to_end": {
+    "answerable_cases": 20,
+    "out_of_domain_cases": 6,
+    "factual_accuracy": 1.0,
+    "citation_accuracy": 1.0,
+    "grounded_key_facts": 1.0,
+    "correct_block_rate": 0.0,
+    "controlled_out_of_domain_rate": 1.0,
+    "error_rate": 0.0,
+    "latency_mean_seconds": 1.2504615384615385,
+    "latency_median_seconds": 1.1589999999999998,
+    "latency_p95_seconds": 1.58475
+  }
+}

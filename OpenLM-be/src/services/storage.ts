@@ -35,6 +35,10 @@ export interface ChunkRecord {
   locationLabel?: string;
   chunkIndex: number;
   tokenEstimate: number;
+  /** Optional semantic embedding vector. Absent on chunks ingested before
+   *  embeddings were enabled or when the embedding call failed — retrieval
+   *  falls back to lexical scoring for those. */
+  embedding?: number[];
 }
 
 export interface ProfileRecord {

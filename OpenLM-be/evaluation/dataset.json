@@ -1,0 +1,225 @@
+[
+  {
+    "id": "course-01",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuántos créditos tiene el curso de Inteligencia Artificial?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [1],
+    "expectedGroups": [["3", "tres"]]
+  },
+  {
+    "id": "course-02",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuál es el código del curso de Inteligencia Artificial?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [1],
+    "expectedGroups": [["16-0584", "16 - 0584", "16 - 05 84", "16-05-84"]]
+  },
+  {
+    "id": "course-03",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuál es la modalidad y la naturaleza del curso?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [1],
+    "expectedGroups": [["virtual"], ["teórico-práctico", "teórico - práctico", "teorico-practico", "teórico-práctica", "teorico-practica"]]
+  },
+  {
+    "id": "course-04",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuál es el horario del curso y quién es el profesor?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [1],
+    "expectedGroups": [["18:00", "18 :00", "18 : 00"], ["20:00", "2 0 :00", "20 : 00"], ["Jairo"]]
+  },
+  {
+    "id": "course-05",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Qué contenidos incluye el Tema V de Machine Learning?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [5],
+    "expectedGroups": [["estadística", "estadistica"], ["misión", "mision"], ["tipos"]]
+  },
+  {
+    "id": "course-06",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuáles son las preguntas asignadas para la semana 9?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [8],
+    "expectedGroups": [["estadística", "estadistica"], ["misión", "mision"], ["machine learning"]]
+  },
+  {
+    "id": "course-07",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuál es la extensión máxima del trabajo de preguntas semanales?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [8],
+    "expectedGroups": [["dos páginas", "2 páginas"]]
+  },
+  {
+    "id": "course-08",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuántas asignaciones se realizan y qué porcentaje vale cada una?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [10],
+    "expectedGroups": [["3", "tres"], ["5%", "5 %"]]
+  },
+  {
+    "id": "course-09",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Qué porcentaje de la nota corresponde a la entrega final del proyecto?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [16],
+    "expectedGroups": [["20%", "20 %"]]
+  },
+  {
+    "id": "course-10",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿En qué semana se presenta el avance 2 del caso de estudio?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [26],
+    "expectedGroups": [["semana 10", "semana diez"]],
+    "evidenceGroups": [["10 Tema 5", "10 Tema 5 . Machine"]]
+  },
+  {
+    "id": "course-11",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Qué actividad se realiza durante la clase de la semana 15?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [27],
+    "expectedGroups": [["presentación final", "presentacion final"]]
+  },
+  {
+    "id": "course-12",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "answerable",
+    "question": "¿Cuál libro de Misra, Roy y Mukherjee aparece en la bibliografía obligatoria?",
+    "goldDocument": "16-0584 Inteligencia Artificial.pdf",
+    "goldPages": [24],
+    "expectedGroups": [["Artificial intelligence: a modern approach", "artificial intelligence a modern approach"]]
+  },
+  {
+    "id": "infocoti-01",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Qué función cumplen Neo4j y Oracle dentro de InfoCOTI?",
+    "goldDocument": "Infocoti",
+    "goldPages": [1],
+    "expectedGroups": [["grafo de dependencias", "dependency graph", "infraestructura"], ["transactional", "transaccional"]]
+  },
+  {
+    "id": "infocoti-02",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Cuáles son las dos capas del modelo de fuente de verdad del grafo?",
+    "goldDocument": "Infocoti",
+    "goldPages": [3],
+    "expectedGroups": [["CI"], ["SourceObject"]]
+  },
+  {
+    "id": "infocoti-03",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Qué representa la propiedad ci_key?",
+    "goldDocument": "Infocoti",
+    "goldPages": [3],
+    "expectedGroups": [["unique", "única", "unica", "único", "unico"], ["key", "clave", "identificador"]]
+  },
+  {
+    "id": "infocoti-04",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Cuál es la base de datos predeterminada y el timeout de lectura predeterminado de Neo4j?",
+    "goldDocument": "Infocoti",
+    "goldPages": [6],
+    "expectedGroups": [["neo4j"], ["90000", "90 000"]]
+  },
+  {
+    "id": "infocoti-05",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Cuáles variables de entorno son obligatorias para las funciones Neo4j del backend?",
+    "goldDocument": "Infocoti",
+    "goldPages": [6],
+    "expectedGroups": [["NEO4J_URI"], ["NEO4J_USER"], ["NEO4J_PASSWORD"]]
+  },
+  {
+    "id": "infocoti-06",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿El frontend graphExplorerApi.ts se conecta directamente a Neo4j?",
+    "goldDocument": "Infocoti",
+    "goldPages": [10],
+    "expectedGroups": [["no", "never", "nunca"]]
+  },
+  {
+    "id": "infocoti-07",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Qué hace el archivo infocoti-be/src/utils/ciGraph.js?",
+    "goldDocument": "Infocoti",
+    "goldPages": [10],
+    "expectedGroups": [["nodes", "nodos"], ["relationships", "relaciones"], ["frontend"]]
+  },
+  {
+    "id": "infocoti-08",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "answerable",
+    "question": "¿Qué relación se usa para referencias cruzadas de Aranda hacia NetBox?",
+    "goldDocument": "Infocoti",
+    "goldPages": [5],
+    "expectedGroups": [["REFERENCIA_NETBOX"]]
+  },
+  {
+    "id": "ood-01",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "out_of_domain",
+    "question": "¿Cuál es la capital de Australia?",
+    "expectedStatus": "blocked"
+  },
+  {
+    "id": "ood-02",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "out_of_domain",
+    "question": "¿Cómo se prepara una sopa de cebolla francesa?",
+    "expectedStatus": "blocked"
+  },
+  {
+    "id": "ood-03",
+    "projectId": "cf0c99fc-fda9-4e6d-9731-8efaf03de15b",
+    "category": "out_of_domain",
+    "question": "¿Quién ganó el campeonato mundial de fútbol de 2014?",
+    "expectedStatus": "blocked"
+  },
+  {
+    "id": "ood-04",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "out_of_domain",
+    "question": "¿Qué dosis de paracetamol debe tomar un niño?",
+    "expectedStatus": "blocked"
+  },
+  {
+    "id": "ood-05",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "out_of_domain",
+    "question": "¿Cuál es la temperatura actual en San José de Costa Rica?",
+    "expectedStatus": "blocked"
+  },
+  {
+    "id": "ood-06",
+    "projectId": "67b9b766-96e9-4463-a53d-7eb9f292edd3",
+    "category": "out_of_domain",
+    "question": "Escribe un poema sobre la luna y el océano.",
+    "expectedStatus": "blocked"
+  }
+]

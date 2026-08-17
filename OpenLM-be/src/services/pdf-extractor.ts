@@ -31,11 +31,9 @@ export async function extractTextFromPdf(
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
-    const pageText = textContent.items
-      .map((item: any) => item.str)
-      .join(" ")
-      .replace(/\s+/g, " ")
-      .trim();
+    const pageText = reconstructPageText(
+      textContent.items as unknown as PdfTextItem[]
+    );
 
     pages.push({
       pageNumber: i,
@@ -50,4 +48,33 @@ export async function extractTextFromPdf(
     pageCount: pdf.numPages,
     fullText,
   };
+}
+
+interface PdfTextItem {
+  str: string;
+  transform?: number[];
+  width?: number;
+  hasEOL?: boolean;
+}
+
+/**
+ * Rebuild a page's text preserving the line breaks pdf.js reports (`hasEOL`)
+ * rather than collapsing every item with a space. Keeping the document's own
+ * line boundaries holds a schedule/rubric row's cells together far better than
+ * a flat space-join, without the column interleaving that naive x/y clustering
+ * causes on multi-column tables.
+ */
+function reconstructPageText(items: PdfTextItem[]): string {
+  let out = "";
+  for (const item of items) {
+    if (typeof item.str !== "string") continue;
+    out += item.str;
+    if (item.hasEOL) out += "\n";
+    else if (!item.str.endsWith(" ")) out += " ";
+  }
+  return out
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }

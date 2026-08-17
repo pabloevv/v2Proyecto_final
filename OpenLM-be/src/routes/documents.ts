@@ -19,6 +19,8 @@ import {
   DocumentRecord,
 } from "../services/storage";
 import { chunkDocument } from "../services/chunker";
+import { embeddingsEnabled, embedPassages } from "../services/embeddings";
+import { ChunkRecord } from "../services/storage";
 import {
   detectDocumentKind,
   extractDocumentFromFile,
@@ -209,6 +211,7 @@ documentsRouter.post(
           extractionResult,
         });
 
+        await attachEmbeddings(chunks);
         await saveChunks(chunks);
         await updateDocument(documentId, {
           pageCount: extractionResult.pageCount,
@@ -334,7 +337,8 @@ documentsRouter.post(
           extractionResult,
         });
 
-        // Save chunks
+        // Compute semantic embeddings, then save chunks
+        await attachEmbeddings(chunks);
         await saveChunks(chunks);
 
         // Update document record
@@ -507,6 +511,24 @@ documentsRouter.delete(
     }
   }
 );
+
+/**
+ * Compute semantic embeddings for freshly created chunks and attach them
+ * in place. One-time cost per upload; failures are non-fatal — chunks are
+ * still stored and retrieval degrades to keyword-only for this document.
+ */
+async function attachEmbeddings(chunks: ChunkRecord[]): Promise<void> {
+  if (!embeddingsEnabled() || chunks.length === 0) return;
+  try {
+    const vectors = await embedPassages(chunks.map((c) => c.content));
+    chunks.forEach((chunk, i) => {
+      if (vectors[i]) chunk.embedding = vectors[i];
+    });
+    console.log(`🧠 Embedded ${chunks.length} chunks`);
+  } catch (error) {
+    console.error("Embedding failed (chunks stored without vectors):", error);
+  }
+}
 
 async function ensureImageLimit(projectId: string): Promise<boolean> {
   const documents = await getDocumentsByProject(projectId);

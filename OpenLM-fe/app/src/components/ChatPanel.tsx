@@ -2,9 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { useSession } from '../context/SessionContext.tsx';
 import { Icon } from '../ui/Icon.tsx';
 import * as api from '../api/client.ts';
-import { readChat, writeChat } from '../data/notebookMeta.ts';
+import { readChat, writeChat, clearChat } from '../data/notebookMeta.ts';
 import { getSuggestedQuestions, getFallbackSuggestions } from '../data/suggestedQuestions.ts';
 import type { AccentPalette, AssistantMessage, BackendDocument, BackendSource, ChatMessage } from '../types/index.ts';
 
@@ -94,6 +95,16 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
     }
   };
 
+  const startNewChat = () => {
+    if (pending) return;
+    if (messages.length > 0 && !window.confirm(T.chatPanel.clearChatConfirm)) return;
+    clearChat(projectId);
+    setMessages([]);
+    setOpenSourceMessageId(null);
+    setStreamingText('');
+    inputRef.current?.focus();
+  };
+
   const suggestions = getSuggestedQuestions(lang)[accentKey] ?? getFallbackSuggestions(lang);
   const empty = messages.length === 0 && !pending;
 
@@ -106,6 +117,31 @@ export function ChatPanel({ projectId, notebookTitle, accentKey, documents }: Pr
       overflow: 'hidden',
       minHeight: 0,
     }}>
+      {!empty && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
+          padding: '10px 16px', borderBottom: `1px solid ${t.border}`,
+          background: t.surface, flexShrink: 0,
+        }}>
+          <button
+            onClick={startNewChat}
+            disabled={pending}
+            title={T.chatPanel.newChat}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 6,
+              padding: '6px 12px', borderRadius: 8,
+              border: `1px solid ${t.border}`, background: t.surface,
+              fontFamily: 'Geist, system-ui, sans-serif',
+              fontSize: 12, fontWeight: 500, color: t.text2,
+              cursor: pending ? 'default' : 'pointer', opacity: pending ? 0.5 : 1,
+              transition: 'all 120ms',
+            }}
+          >
+            <Icon name="plus" size={13} color={t.text2} stroke={2.2} />
+            {T.chatPanel.newChat}
+          </button>
+        </div>
+      )}
       <div ref={scrollRef} style={{
         flex: 1, overflow: 'auto', padding: empty ? 0 : '28px 32px',
         display: 'flex', flexDirection: 'column', gap: 24,
@@ -303,7 +339,11 @@ function MessageBlock({
 }) {
   const { t } = useTheme();
   const { T } = useLanguage();
+  const { user } = useSession();
   if (message.role === 'user') {
+    const initials = user?.name
+      ? user.name.split(' ').map((s) => s[0]).join('').slice(0, 2).toUpperCase()
+      : T.chatPanel.youAvatar;
     return (
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
         <div style={{
@@ -312,7 +352,7 @@ function MessageBlock({
           color: '#fff', fontSize: 11, fontWeight: 700,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontFamily: 'Geist, system-ui, sans-serif',
-        }}>{T.chatPanel.youAvatar}</div>
+        }}>{initials}</div>
         <div style={{ flex: 1, paddingTop: 5 }}>
           <div style={{
             fontFamily: 'Geist, system-ui, sans-serif',
